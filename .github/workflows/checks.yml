@@ -29,8 +29,8 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Check that the generated bridge code is up to date
         run: |
-          dart run pigeon --input pigeons/engine_api.dart
-          dart format lib/src/engine
+          dart run pigeon --input pigeons/native_api.dart
+          dart format lib/src/native
           git diff --exit-code
       - run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze

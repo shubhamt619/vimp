@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A video frame with a logo in its corner. Keep in step with VimpMark in lib/src/look.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M42,33H66A4,4 0 0 1 70,37V71A4,4 0 0 1 66,75H42A4,4 0 0 1 38,71V37A4,4 0 0 1 42,33Z"
+        android:strokeWidth="5"
+        android:strokeColor="@color/ink" />
+    <path
+        android:fillColor="@color/ink"
+        android:pathData="M53,60H62A1.5,1.5 0 0 1 63.5,61.5V67A1.5,1.5 0 0 1 62,68.5H53A1.5,1.5 0 0 1 51.5,67V61.5A1.5,1.5 0 0 1 53,60Z" />
+</vector>
