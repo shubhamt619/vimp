@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep in step with lib/src/look.dart. -->
+<resources>
+    <color name="ink">#17181A</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="signal">#FFC700</color>
+</resources>

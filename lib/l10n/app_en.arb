@@ -1,25 +1,46 @@
 {
   "@@locale": "en",
   "appTitle": "Vimp",
-  "@appTitle": {
-    "description": "The app's name."
+  "@appTitle": {"description": "The app's name."},
+  "startHeadline": "Put your logo on a video",
+  "@startHeadline": {"description": "The large heading on the first screen."},
+  "startHelp": "In your gallery, pick a video or photo. Tap Share, then tap Vimp.",
+  "@startHelp": {"description": "Explains the usual way to start."},
+  "chooseMedia": "Choose a video or photo",
+  "@chooseMedia": {"description": "Button that opens the phone's picker."},
+  "yourVideos": "{count, plural, =1{Your video} other{{count} videos}}",
+  "@yourVideos": {
+    "description": "Screen title when everything shared is a video.",
+    "placeholders": {"count": {"type": "int"}}
   },
-  "homeComingSoon": "Soon you can share a video here to add your brand.",
-  "@homeComingSoon": {
-    "description": "Shown on the home screen until sharing works."
+  "yourPhotos": "{count, plural, =1{Your photo} other{{count} photos}}",
+  "@yourPhotos": {
+    "description": "Screen title when everything shared is a photo.",
+    "placeholders": {"count": {"type": "int"}}
   },
-  "engineReady": "Video engine ready (Media3 {version})",
-  "@engineReady": {
-    "description": "Shown when the app can reach its native video code.",
-    "placeholders": {
-      "version": {
-        "type": "String",
-        "example": "1.11.2"
-      }
-    }
+  "yourItems": "{count} videos and photos",
+  "@yourItems": {
+    "description": "Screen title for a mix of videos and photos.",
+    "placeholders": {"count": {"type": "int"}}
   },
-  "engineUnavailable": "The video engine did not start. Close the app and open it again.",
-  "@engineUnavailable": {
-    "description": "Shown when the app cannot reach its native video code."
-  }
+  "close": "Close",
+  "@close": {"description": "Label for the button that leaves the current screen."},
+  "itemLabel": "{kind, select, video{Video} other{Photo}} {number}",
+  "@itemLabel": {
+    "description": "Read aloud for each small picture in a group.",
+    "placeholders": {"kind": {"type": "String"}, "number": {"type": "int"}}
+  },
+  "noPreview": "This file can't be opened. It may be damaged or deleted.",
+  "@noPreview": {"description": "Shown in place of a picture that can't be read."},
+  "logoComingSoon": "Vimp can't add your logo yet. We're building that next.",
+  "@logoComingSoon": {"description": "Shown until exporting works."},
+  "nothingUsable": "Vimp works with videos and photos. Pick one of those and try again.",
+  "@nothingUsable": {"description": "Shown when none of the shared files can be used."},
+  "someSkipped": "{count, plural, =1{1 file was left out. It isn't a video or photo.} other{{count} files were left out. They aren't videos or photos.}}",
+  "@someSkipped": {
+    "description": "Shown when only some of the shared files can be used.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "pickerFailed": "Your gallery didn't open. Open it yourself, then share to Vimp.",
+  "@pickerFailed": {"description": "Shown when the phone has no working picker."}
 }

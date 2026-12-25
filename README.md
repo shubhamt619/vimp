@@ -18,9 +18,9 @@ Add your logo and, if you want, choose an intro and an outro. They are stored on
 
 ### Brand a video
 
-Share a video from your gallery, tap the app, then tap **Save & share**. Your logo, intro and outro are already on.
+Share a video from your gallery, tap **Vimp**, then tap **Save & share**. Your logo, intro and outro are already on.
 
-![Pick a video, tap Share, tap Add my brand, tap Save and share, then send the finished video.](docs/journeys/brand-a-video.svg)
+![Pick a video, tap Share, tap Vimp, tap Save and share, then send the finished video.](docs/journeys/brand-a-video.svg)
 
 ### Change it for one video
 
@@ -34,11 +34,11 @@ Photos follow the same steps and get the logo only.
 
 ![Pick several photos, share them to the app, and save them all with the logo.](docs/journeys/brand-photos.svg)
 
-### Make an app for a new business
+### Any business can use it
 
-Vimp is white-label. The same code builds a separate app for each business, with its own name, icon and colours.
+There is one Vimp app. Each business adds its own logo on its own phone.
 
-![One codebase and a set of brand files for each business produce separate apps.](docs/journeys/new-business.svg)
+![The same app on three phones: a bakery, a surf school and a flower shop, each with its own logo on its own video.](docs/journeys/any-business.svg)
 
 ## File rules
 
@@ -90,13 +90,13 @@ cd android && ./gradlew :app:testDebugUnitTest
 | `android/app/src/main/kotlin/` | The video code, in Kotlin |
 | `pigeons/` | The definition of the calls between Dart and Kotlin |
 
-After changing `pigeons/engine_api.dart`, run `dart run pigeon --input pigeons/engine_api.dart` to update both sides.
+After changing `pigeons/native_api.dart`, run `dart run pigeon --input pigeons/native_api.dart` to update both sides.
 
 ## Build order
 
 1. [Write the README with animated user journeys](https://github.com/shubhamt619/vimp/issues/1)
 2. [Create the Flutter app and automatic checks](https://github.com/shubhamt619/vimp/issues/2)
-3. [Build a separate app for each business](https://github.com/shubhamt619/vimp/issues/3)
+3. [Give the app its own look](https://github.com/shubhamt619/vimp/issues/19)
 4. [Receive videos and photos from the Share button](https://github.com/shubhamt619/vimp/issues/4)
 5. [Your brand screen: add and change the logo](https://github.com/shubhamt619/vimp/issues/5)
 6. [Put the logo on a video](https://github.com/shubhamt619/vimp/issues/6)
@@ -115,3 +115,5 @@ After changing `pigeons/engine_api.dart`, run `dart run pigeon --input pigeons/e
 ## Contributing
 
 `main` is the only long-lived branch. Each issue is built on its own short-lived branch and merged back into `main`. To help, comment on an issue before you start so that work is not done twice.
+
+The app and the pictures above use [Barlow Semi Condensed](https://github.com/jpt/barlow), under the [SIL Open Font License](assets/fonts/OFL.txt).

@@ -1,29 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import 'home_screen.dart';
+import 'home.dart';
+import 'look.dart';
+import 'native/native_api.g.dart';
 
 class VimpApp extends StatelessWidget {
-  const VimpApp({required this.loadEngineInfo, super.key});
+  const VimpApp({required this.media, super.key});
 
-  final LoadEngineInfo loadEngineInfo;
+  final MediaHostApi media;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+      debugShowCheckedModeBanner: false,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFC8F169),
-          brightness: Brightness.dark,
-        ),
-      ),
-      home: HomeScreen(loadEngineInfo: loadEngineInfo),
+      theme: vimpTheme(),
+      home: Home(media: media),
     );
   }
 }

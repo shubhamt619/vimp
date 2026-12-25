@@ -11,7 +11,16 @@ import io.flutter.plugin.common.MessageCodec
 import io.flutter.plugin.common.StandardMessageCodec
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
-private object EngineApiPigeonUtils {
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+private object NativeApiPigeonUtils {
+
+  fun createConnectionError(channelName: String): FlutterError {
+    return FlutterError("channel-error",  "Unable to establish connection on channel: '$channelName'.", "")  }
 
   fun wrapResult(result: Any?): List<Any?> {
     return listOf(result)
@@ -190,23 +199,36 @@ class FlutterError (
   val details: Any? = null
 ) : RuntimeException()
 
+enum class MediaKind(val raw: Int) {
+  VIDEO(0),
+  PHOTO(1);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): MediaKind? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
 /** Generated class from Pigeon that represents data sent in messages. */
-data class EngineInfo (
-  val media3Version: String,
-  val androidSdk: Long
+data class MediaItem (
+  val uri: String,
+  val kind: MediaKind
 )
  {
   companion object {
-    fun fromList(pigeonVar_list: List<Any?>): EngineInfo {
-      val media3Version = pigeonVar_list[0] as String
-      val androidSdk = pigeonVar_list[1] as Long
-      return EngineInfo(media3Version, androidSdk)
+    fun fromList(pigeonVar_list: List<Any?>): MediaItem {
+      val uri = pigeonVar_list[0] as String
+      val kind = pigeonVar_list[1] as MediaKind
+      return MediaItem(uri, kind)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
-      media3Version,
-      androidSdk,
+      uri,
+      kind,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -216,26 +238,82 @@ data class EngineInfo (
     if (this === other) {
       return true
     }
-    val other = other as EngineInfo
-    return EngineApiPigeonUtils.deepEquals(this.media3Version, other.media3Version) && EngineApiPigeonUtils.deepEquals(this.androidSdk, other.androidSdk)
+    val other = other as MediaItem
+    return NativeApiPigeonUtils.deepEquals(this.uri, other.uri) && NativeApiPigeonUtils.deepEquals(this.kind, other.kind)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
-    result = 31 * result + EngineApiPigeonUtils.deepHash(this.media3Version)
-    result = 31 * result + EngineApiPigeonUtils.deepHash(this.androidSdk)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.uri)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.kind)
     return result
   }
   override fun toString(): String {
-    return "EngineInfo(media3Version=$media3Version, androidSdk=$androidSdk)"
+    return "MediaItem(uri=$uri, kind=$kind)"
   }
 }
-private open class EngineApiPigeonCodec : StandardMessageCodec() {
+
+/**
+ * Videos and photos the user shared or picked in one go.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class MediaBatch (
+  val items: List<MediaItem>,
+  /** How many files were left out because they are not videos or photos. */
+  val skipped: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): MediaBatch {
+      val items = pigeonVar_list[0] as List<MediaItem>
+      val skipped = pigeonVar_list[1] as Long
+      return MediaBatch(items, skipped)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      items,
+      skipped,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as MediaBatch
+    return NativeApiPigeonUtils.deepEquals(this.items, other.items) && NativeApiPigeonUtils.deepEquals(this.skipped, other.skipped)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.items)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.skipped)
+    return result
+  }
+  override fun toString(): String {
+    return "MediaBatch(items=$items, skipped=$skipped)"
+  }
+}
+private open class NativeApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
       129.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          MediaKind.ofRaw(it.toInt())
+        }
+      }
+      130.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          EngineInfo.fromList(it)
+          MediaItem.fromList(it)
+        }
+      }
+      131.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          MediaBatch.fromList(it)
         }
       }
       else -> super.readValueOfType(type, buffer)
@@ -243,8 +321,16 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
   }
   override fun writeValue(stream: ByteArrayOutputStream, value: Any?)   {
     when (value) {
-      is EngineInfo -> {
+      is MediaKind -> {
         stream.write(129)
+        writeValue(stream, value.raw.toLong())
+      }
+      is MediaItem -> {
+        stream.write(130)
+        writeValue(stream, value.toList())
+      }
+      is MediaBatch -> {
+        stream.write(131)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -252,33 +338,109 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
   }
 }
 
+
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
-interface EngineHostApi {
-  fun getEngineInfo(): EngineInfo
+interface MediaHostApi {
+  /**
+   * The share that opened the app, or null if it was opened another way.
+   * Each share is handed over once.
+   */
+  fun takeInitialShare(): MediaBatch?
+  /** Opens the phone's picker. Returns null if the user goes back. */
+  suspend fun pickMedia(): MediaBatch?
+  /** A JPEG preview no larger than [maxSize] pixels, or null if it can't be read. */
+  suspend fun loadPreview(uri: String, kind: MediaKind, maxSize: Long): ByteArray?
 
   companion object {
-    /** The codec used by EngineHostApi. */
+    /** The codec used by MediaHostApi. */
     val codec: MessageCodec<Any?> by lazy {
-      EngineApiPigeonCodec()
+      NativeApiPigeonCodec()
     }
-    /** Sets up an instance of `EngineHostApi` to handle messages through the `binaryMessenger`. */
+    /** Sets up an instance of `MediaHostApi` to handle messages through the `binaryMessenger`. */
     @JvmOverloads
-    fun setUp(binaryMessenger: BinaryMessenger, api: EngineHostApi?, messageChannelSuffix: String = "") {
+    fun setUp(binaryMessenger: BinaryMessenger, api: MediaHostApi?, messageChannelSuffix: String = "") {
       val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.EngineHostApi.getEngineInfo$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.MediaHostApi.takeInitialShare$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
             val wrapped: List<Any?> = try {
-              listOf(api.getEngineInfo())
+              listOf(api.takeInitialShare())
             } catch (exception: Throwable) {
-              EngineApiPigeonUtils.wrapError(exception)
+              NativeApiPigeonUtils.wrapError(exception)
             }
             reply.reply(wrapped)
           }
         } else {
           channel.setMessageHandler(null)
         }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.MediaHostApi.pickMedia$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.pickMedia())
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.MediaHostApi.loadPreview$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val uriArg = args[0] as String
+            val kindArg = args[1] as MediaKind
+            val maxSizeArg = args[2] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.loadPreview(uriArg, kindArg, maxSizeArg))
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated class from Pigeon that represents Flutter messages that can be called from Kotlin. */
+class ShareFlutterApi(private val binaryMessenger: BinaryMessenger, private val messageChannelSuffix: String = "") {
+  companion object {
+    /** The codec used by ShareFlutterApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeApiPigeonCodec()
+    }
+  }
+  /** Called when something is shared while the app is already open. */
+  suspend fun onShare(batchArg: MediaBatch)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.vimp.ShareFlutterApi.onShare$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(batchArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(NativeApiPigeonUtils.createConnectionError(channelName))
+        } 
       }
     }
   }
