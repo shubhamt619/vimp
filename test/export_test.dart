@@ -15,7 +15,7 @@ void main() {
     await openWith(tester, [MediaKind.video]);
     await tapText(tester, 'Save & share');
     await reportProgress(tester, 42);
-    expect(find.text('Adding your logo: 42%'), findsOneWidget);
+    expect(find.text('Making your copy: 42%'), findsOneWidget);
 
     export.finish(ExportOutcome.saved);
     await tester.pumpAndSettle();

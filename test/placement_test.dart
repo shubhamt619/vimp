@@ -26,10 +26,10 @@ void main() {
       tester.getSemantics(find.bySemanticsLabel('Logo in the top left')),
       isSemantics(isSelected: true),
     );
-    expect(brand.placement, LogoPlacement.topLeft);
+    expect(brand.choices.placement, LogoPlacement.topLeft);
 
     await tapText(tester, 'Save & share');
-    expect(export.placements, [LogoPlacement.topLeft]);
+    expect(export.choices.single.placement, LogoPlacement.topLeft);
     semantics.dispose();
   });
 
@@ -42,15 +42,15 @@ void main() {
       export: export,
     );
     await tapText(tester, 'Save & share');
-    expect(export.placements, [LogoPlacement.bottomCentre]);
+    expect(export.choices.single.placement, LogoPlacement.bottomCentre);
   });
 
   testWidgets('the logo stays put while saving', (tester) async {
     final semantics = tester.ensureSemantics();
     await open(tester, FakeMedia(shared: batchOf([MediaKind.video])));
-    expect(find.bySemanticsLabel(RegExp('^Logo ')), findsNWidgets(5));
+    expect(find.bySemanticsLabel(RegExp('^Logo (in|at) ')), findsNWidgets(5));
     await tapText(tester, 'Save & share');
-    expect(find.bySemanticsLabel(RegExp('^Logo ')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Logo (in|at) ')), findsOneWidget);
     semantics.dispose();
   });
 
@@ -74,7 +74,8 @@ void main() {
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     final boxes = [
-      for (final element in find.bySemanticsLabel(RegExp('^Logo ')).evaluate())
+      for (final element
+          in find.bySemanticsLabel(RegExp('^Logo (in|at) ')).evaluate())
         tester.getRect(find.byElementPredicate((e) => e == element)),
     ];
     expect(boxes, hasLength(5));

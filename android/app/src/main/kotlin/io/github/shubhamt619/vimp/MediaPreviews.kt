@@ -2,10 +2,8 @@ package io.github.shubhamt619.vimp
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -50,14 +48,14 @@ class MediaPreviews(private val context: Context) {
         it.toByteArray()
     }
 
-    private fun videoFrame(uri: Uri): Bitmap {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(context, uri)
-            retriever.getFrameAtTime(0) ?: throw IOException("No picture in the video")
-        } finally {
-            retriever.release()
-        }
+    /** A small picture from the nearest place in a video that opens quickly. */
+    fun frame(uri: Uri, timeMs: Long, maxSize: Int): ByteArray = readVideo(context, uri) {
+        val frame = it.getFrameAtTime(timeMs * 1000) ?: throw UnreadableVideo("No picture there")
+        jpeg(shrink(frame, maxSize))
+    }
+
+    private fun videoFrame(uri: Uri): Bitmap = readVideo(context, uri) {
+        it.firstFrame() ?: throw UnreadableVideo("No picture in the video")
     }
 
     private fun shrink(bitmap: Bitmap, maxSize: Int): Bitmap {

@@ -32,15 +32,75 @@ class MediaBatch {
 
 /// The user's logos, as PNG pictures to show on screen. They are null until added.
 class Brand {
-  Brand({this.logo, this.lightVideoLogo, required this.placement});
+  Brand({
+    this.logo,
+    this.lightVideoLogo,
+    this.intro,
+    this.outro,
+    required this.choices,
+  });
 
   final Uint8List? logo;
 
   /// Used where a video is light. Without it, [logo] is used everywhere.
   final Uint8List? lightVideoLogo;
 
-  /// Where the user last put the logo.
+  final Scene? intro;
+  final Scene? outro;
+  final Choices choices;
+}
+
+/// A short video played before or after the user's video.
+class Scene {
+  Scene({required this.picture, required this.durationMs});
+
+  /// A JPEG of its first picture.
+  final Uint8List picture;
+  final int durationMs;
+}
+
+/// What the user last chose to add to a video. An intro or outro that is
+/// switched on but not set up is left out. Photos always get the logo.
+class Choices {
+  Choices({
+    required this.placement,
+    required this.logo,
+    required this.intro,
+    required this.outro,
+  });
+
   final LogoPlacement placement;
+  final bool logo;
+  final bool intro;
+  final bool outro;
+}
+
+enum SceneSlot { intro, outro }
+
+/// Why a video can't be used for a scene.
+enum SceneProblem { notMp4, tooSmall, tooShort, unreadable }
+
+/// A video to cut a scene from.
+class SceneSource {
+  SceneSource({
+    required this.uri,
+    required this.durationMs,
+    required this.width,
+    required this.height,
+  });
+
+  final String uri;
+  final int durationMs;
+  final int width;
+  final int height;
+}
+
+/// Either a [source] or a [problem].
+class ScenePick {
+  ScenePick({this.source, this.problem});
+
+  final SceneSource? source;
+  final SceneProblem? problem;
 }
 
 enum LogoSlot { main, lightVideos }
@@ -154,16 +214,41 @@ abstract class BrandHostApi {
   @async
   Brand removeLogo(LogoSlot slot);
 
-  /// Remembers where the user put the logo.
+  /// Remembers what the user chose, for next time.
   @async
-  void setPlacement(LogoPlacement placement);
+  void setChoices(Choices choices);
+}
+
+@HostApi()
+abstract class SceneHostApi {
+  /// Lets the user pick a video and checks it. Returns null if the user goes back.
+  @async
+  ScenePick? pickScene();
+
+  /// A small JPEG from close to [timeMs], or null if it can't be read.
+  @async
+  Uint8List? loadFrame(String uri, int timeMs);
+
+  /// Gets ready to play the video, and returns the id of the texture to show.
+  int openPlayer(String uri);
+
+  /// Plays one part over and over.
+  void playPart(int startMs, int lengthMs);
+  void closePlayer();
+
+  /// Cuts out one part and stores it. The original isn't needed afterwards.
+  @async
+  Brand saveScene(SceneSlot slot, String uri, int startMs, int lengthMs);
+
+  @async
+  Brand removeScene(SceneSlot slot);
 }
 
 @HostApi()
 abstract class ExportHostApi {
-  /// Saves a copy of the video or photo with the logo on it to the gallery.
+  /// Saves a finished copy of the video or photo to the gallery.
   @async
-  ExportResult export(MediaItem item, LogoPlacement placement);
+  ExportResult export(MediaItem item, Choices choices);
 
   /// Stops the export that is running, if any, and removes its files.
   void cancelExport();

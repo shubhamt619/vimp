@@ -48,6 +48,7 @@ flutter {
 val media3Version = "1.11.2"
 
 dependencies {
+    implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-transformer:$media3Version")
 
     testImplementation("junit:junit:4.13.2")
