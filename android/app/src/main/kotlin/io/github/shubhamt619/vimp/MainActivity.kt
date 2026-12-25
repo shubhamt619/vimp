@@ -1,8 +1,11 @@
 package io.github.shubhamt619.vimp
 
+import android.Manifest
 import android.app.Activity
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,18 +15,28 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MainActivity : FlutterActivity(), MediaHostApi {
+class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostApi {
     private val scope = MainScope()
     private val previewReaders = Dispatchers.IO.limitedParallelism(2)
     private var shareApi: ShareFlutterApi? = null
     private var initialShare: MediaBatch? = null
-    private var pendingPick: CompletableDeferred<MediaBatch?>? = null
+    private var exportApi: ExportFlutterApi? = null
+    private var pendingPick: CompletableDeferred<List<Uri>>? = null
+    private var pendingPermission: CompletableDeferred<Boolean>? = null
+    private var exporting: Deferred<ExportResult>? = null
+    private val logos by lazy { BrandLogos(applicationContext) }
+    private val exporter by lazy {
+        VideoExporter(applicationContext, logos, Gallery(applicationContext))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Turning the phone or returning from the recent apps list must not repeat an old share.
@@ -36,12 +49,19 @@ class MainActivity : FlutterActivity(), MediaHostApi {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MediaHostApi.setUp(messenger, this)
+        BrandHostApi.setUp(messenger, this)
+        ExportHostApi.setUp(messenger, this)
         shareApi = ShareFlutterApi(messenger)
+        exportApi = ExportFlutterApi(messenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        MediaHostApi.setUp(flutterEngine.dartExecutor.binaryMessenger, null)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MediaHostApi.setUp(messenger, null)
+        BrandHostApi.setUp(messenger, null)
+        ExportHostApi.setUp(messenger, null)
         shareApi = null
+        exportApi = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -61,18 +81,115 @@ class MainActivity : FlutterActivity(), MediaHostApi {
 
     override fun onDestroy() {
         scope.cancel()
-        pendingPick?.complete(null)
+        pendingPick?.complete(emptyList())
+        pendingPermission?.complete(false)
         super.onDestroy()
     }
 
     override fun takeInitialShare(): MediaBatch? = initialShare.also { initialShare = null }
 
-    override suspend fun pickMedia(): MediaBatch? {
-        pendingPick?.complete(null)
-        val pick = CompletableDeferred<MediaBatch?>()
+    override suspend fun pickMedia(): MediaBatch? =
+        pick(mediaPicker()).takeIf { it.isNotEmpty() }?.let { batchOf(it, null) }
+
+    override suspend fun loadBrand(): Brand = withContext(Dispatchers.IO) { logos.brand() }
+
+    override suspend fun pickLogo(slot: LogoSlot): LogoPick? {
+        val uri = pick(picturePicker()).firstOrNull() ?: return null
+        return withContext(Dispatchers.IO) {
+            val problem = logos.add(slot, uri)
+            LogoPick(brand = logos.brand(), problem = problem)
+        }
+    }
+
+    override suspend fun removeLogo(slot: LogoSlot): Brand = withContext(Dispatchers.IO) {
+        logos.remove(slot)
+        logos.brand()
+    }
+
+    override suspend fun exportVideo(uri: String, placement: LogoPlacement): ExportResult {
+        if (!canSave()) return ExportResult(ExportOutcome.NO_STORAGE_PERMISSION)
+        exporting?.cancelAndJoin()
+        val export = scope.async { exporter.export(Uri.parse(uri), placement, ::showProgress) }
+        exporting = export
+        return try {
+            export.await()
+        } catch (_: CancellationException) {
+            ExportResult(ExportOutcome.CANCELLED)
+        }
+    }
+
+    override fun cancelExport() {
+        exporting?.cancel()
+    }
+
+    override fun shareVideos(uris: List<String>) {
+        val videos = ArrayList(uris.map(Uri::parse))
+        val send = if (videos.size == 1) {
+            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, videos.first())
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE)
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, videos)
+        }
+        send.type = "video/mp4"
+        send.clipData = ClipData.newRawUri(null, videos.first()).apply {
+            videos.drop(1).forEach { addItem(ClipData.Item(it)) }
+        }
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val vimp = arrayOf(ComponentName(this, MainActivity::class.java))
+        startActivity(
+            Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, vimp),
+        )
+    }
+
+    private fun showProgress(percent: Int) {
+        val api = exportApi ?: return
+        scope.launch {
+            try {
+                api.onProgress(percent.toLong())
+            } catch (error: FlutterError) {
+                Log.w(TAG, "Progress not delivered", error)
+            }
+        }
+    }
+
+    /**
+     * Android 9 and older ask the user before an app may save to the gallery. Android 8 opens
+     * storage only to apps that may read as well as write. Both share one question.
+     */
+    private suspend fun canSave(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return true
+        val needed = arrayOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+        )
+        if (needed.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return true
+        pendingPermission?.complete(false)
+        val answer = CompletableDeferred<Boolean>()
+        pendingPermission = answer
+        requestPermissions(needed, PERMISSION_REQUEST)
+        return answer.await()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PERMISSION_REQUEST) return
+        val granted = grantResults.isNotEmpty() &&
+            grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        pendingPermission?.complete(granted)
+        pendingPermission = null
+    }
+
+    /** Opens a picker. The list is empty if the user goes back. */
+    private suspend fun pick(picker: Intent): List<Uri> {
+        pendingPick?.complete(emptyList())
+        val pick = CompletableDeferred<List<Uri>>()
         pendingPick = pick
         @Suppress("DEPRECATION")
-        startActivityForResult(pickerIntent(), PICK_REQUEST)
+        startActivityForResult(picker, PICK_REQUEST)
         return pick.await()
     }
 
@@ -83,8 +200,8 @@ class MainActivity : FlutterActivity(), MediaHostApi {
             super.onActivityResult(requestCode, resultCode, data)
             return
         }
-        val uris = if (resultCode == Activity.RESULT_OK) data?.pickedUris().orEmpty() else emptyList()
-        pendingPick?.complete(if (uris.isEmpty()) null else batchOf(uris, null))
+        val uris = if (resultCode == Activity.RESULT_OK) data?.pickedUris() else null
+        pendingPick?.complete(uris.orEmpty())
         pendingPick = null
     }
 
@@ -115,7 +232,7 @@ class MainActivity : FlutterActivity(), MediaHostApi {
             runCatching { contentResolver.getType(Uri.parse(uri)) }.getOrNull() ?: fallbackType
         }
 
-    private fun pickerIntent(): Intent =
+    private fun mediaPicker(): Intent =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Intent(MediaStore.ACTION_PICK_IMAGES)
                 .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
@@ -125,6 +242,16 @@ class MainActivity : FlutterActivity(), MediaHostApi {
                 .setType("*/*")
                 .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*"))
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+
+    /** Shows every kind of picture, so that a JPG logo gets an explanation instead of being hidden. */
+    private fun picturePicker(): Intent =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("image/*")
         }
 
     private fun Intent.pickedUris(): List<Uri> =
@@ -151,5 +278,6 @@ class MainActivity : FlutterActivity(), MediaHostApi {
     private companion object {
         const val TAG = "Vimp"
         const val PICK_REQUEST = 1
+        const val PERMISSION_REQUEST = 2
     }
 }

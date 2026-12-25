@@ -1,46 +1,240 @@
 {
   "@@locale": "en",
   "appTitle": "Vimp",
-  "@appTitle": {"description": "The app's name."},
+  "@appTitle": {
+    "description": "The app's name."
+  },
   "startHeadline": "Put your logo on a video",
-  "@startHeadline": {"description": "The large heading on the first screen."},
+  "@startHeadline": {
+    "description": "The large heading on the first screen."
+  },
   "startHelp": "In your gallery, pick a video or photo. Tap Share, then tap Vimp.",
-  "@startHelp": {"description": "Explains the usual way to start."},
+  "@startHelp": {
+    "description": "Explains the usual way to start."
+  },
   "chooseMedia": "Choose a video or photo",
-  "@chooseMedia": {"description": "Button that opens the phone's picker."},
+  "@chooseMedia": {
+    "description": "Button that opens the phone's picker."
+  },
   "yourVideos": "{count, plural, =1{Your video} other{{count} videos}}",
   "@yourVideos": {
     "description": "Screen title when everything shared is a video.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "yourPhotos": "{count, plural, =1{Your photo} other{{count} photos}}",
   "@yourPhotos": {
     "description": "Screen title when everything shared is a photo.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "yourItems": "{count} videos and photos",
   "@yourItems": {
     "description": "Screen title for a mix of videos and photos.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "close": "Close",
-  "@close": {"description": "Label for the button that leaves the current screen."},
+  "@close": {
+    "description": "Label for the button that leaves the current screen."
+  },
   "itemLabel": "{kind, select, video{Video} other{Photo}} {number}",
   "@itemLabel": {
     "description": "Read aloud for each small picture in a group.",
-    "placeholders": {"kind": {"type": "String"}, "number": {"type": "int"}}
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
   },
   "noPreview": "This file can't be opened. It may be damaged or deleted.",
-  "@noPreview": {"description": "Shown in place of a picture that can't be read."},
-  "logoComingSoon": "Vimp can't add your logo yet. We're building that next.",
-  "@logoComingSoon": {"description": "Shown until exporting works."},
+  "@noPreview": {
+    "description": "Shown in place of a picture that can't be read."
+  },
   "nothingUsable": "Vimp works with videos and photos. Pick one of those and try again.",
-  "@nothingUsable": {"description": "Shown when none of the shared files can be used."},
+  "@nothingUsable": {
+    "description": "Shown when none of the shared files can be used."
+  },
   "someSkipped": "{count, plural, =1{1 file was left out. It isn't a video or photo.} other{{count} files were left out. They aren't videos or photos.}}",
   "@someSkipped": {
     "description": "Shown when only some of the shared files can be used.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "pickerFailed": "Your gallery didn't open. Open it yourself, then share to Vimp.",
-  "@pickerFailed": {"description": "Shown when the phone has no working picker."}
+  "@pickerFailed": {
+    "description": "Shown when the phone has no working picker."
+  },
+  "yourBrand": "Your brand",
+  "@yourBrand": {
+    "description": "Title of the screen with the logos, and the button that opens it."
+  },
+  "mainLogo": "Logo",
+  "@mainLogo": {
+    "description": "Heading for the main logo."
+  },
+  "mainLogoRules": "Use a PNG file with a see-through background, 800 to 4000 pixels on its longest side.",
+  "@mainLogoRules": {
+    "description": "Shown until a logo is added."
+  },
+  "mainLogoHelp": "This is how it looks on a dark video.",
+  "@mainLogoHelp": {
+    "description": "Shown under the main logo."
+  },
+  "lightLogo": "On light videos",
+  "@lightLogo": {
+    "description": "Heading for the logo used on light videos."
+  },
+  "lightLogoSame": "Vimp uses the same logo here. If it is hard to see, add a darker one.",
+  "@lightLogoSame": {
+    "description": "Shown when there is no logo for light videos."
+  },
+  "lightLogoOwn": "Vimp uses this logo where a video is light.",
+  "@lightLogoOwn": {
+    "description": "Shown when there is a logo for light videos."
+  },
+  "addLogo": "Add logo",
+  "@addLogo": {
+    "description": "Button that picks the main logo."
+  },
+  "addLightLogo": "Add a darker logo",
+  "@addLightLogo": {
+    "description": "Button that picks the logo for light videos."
+  },
+  "changeLogo": "Change",
+  "@changeLogo": {
+    "description": "Button that replaces a logo."
+  },
+  "removeLogo": "Remove",
+  "@removeLogo": {
+    "description": "Button that removes a logo."
+  },
+  "done": "Done",
+  "@done": {
+    "description": "Button that finishes the current screen."
+  },
+  "logoNotPng": "That file isn't a PNG. Choose your logo as a PNG file.",
+  "@logoNotPng": {
+    "description": "Logo refused."
+  },
+  "logoFileTooBig": "That file is over 10 MB. Choose a smaller one.",
+  "@logoFileTooBig": {
+    "description": "Logo refused."
+  },
+  "logoTooSmall": "That logo is too small. Choose one at least 800 pixels wide or tall.",
+  "@logoTooSmall": {
+    "description": "Logo refused."
+  },
+  "logoTooLarge": "That logo is too large. Choose one no more than 4000 pixels wide or tall.",
+  "@logoTooLarge": {
+    "description": "Logo refused."
+  },
+  "logoSolidBackground": "That logo has a solid background. Choose one with a see-through background.",
+  "@logoSolidBackground": {
+    "description": "Logo refused."
+  },
+  "logoMostlyEmpty": "That picture is mostly empty space. Crop it close to your logo and try again.",
+  "@logoMostlyEmpty": {
+    "description": "Logo refused."
+  },
+  "logoUnreadable": "That file can't be opened. Choose another one.",
+  "@logoUnreadable": {
+    "description": "Logo refused."
+  },
+  "logoFailed": "Your logo wasn't saved. Try again.",
+  "@logoFailed": {
+    "description": "Storing or removing a logo went wrong."
+  },
+  "logoGoesBottomRight": "Your logo goes in the bottom right corner.",
+  "@logoGoesBottomRight": {
+    "description": "Shown above the save button."
+  },
+  "photosNotYet": "Vimp can't add your logo to photos yet. We're building that next.",
+  "@photosNotYet": {
+    "description": "Shown when only photos were shared."
+  },
+  "onlyVideosSaved": "Only the videos will be saved. Vimp can't add your logo to photos yet.",
+  "@onlyVideosSaved": {
+    "description": "Shown for a mix of videos and photos."
+  },
+  "save": "Save & share",
+  "@save": {
+    "description": "Button that makes the new videos."
+  },
+  "saving": "{total, plural, =1{Adding your logo: {percent}%} other{Video {number} of {total}: {percent}%}}",
+  "@saving": {
+    "description": "Shown while saving.",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "number": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button that stops saving."
+  },
+  "saved": "{count, plural, =1{Saved to your gallery} other{{count} videos saved to your gallery}}",
+  "@saved": {
+    "description": "Title when the new videos are ready.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareNow": "Share now",
+  "@shareNow": {
+    "description": "Button that opens the Android share list."
+  },
+  "someNotSaved": "{count, plural, =1{1 video wasn't saved.} other{{count} videos weren't saved.}}",
+  "@someNotSaved": {
+    "description": "Shown when only some videos were saved.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noStoragePermission": "Vimp needs permission to save to your gallery. Tap Save & share and choose Allow. If nothing opens, allow it in your phone's settings.",
+  "@noStoragePermission": {
+    "description": "Saving failed."
+  },
+  "noSpace": "Your phone is full. Free up some space and try again.",
+  "@noSpace": {
+    "description": "Saving failed."
+  },
+  "unsupportedVideo": "Your phone can't open this video. Try another one.",
+  "@unsupportedVideo": {
+    "description": "Saving failed."
+  },
+  "saveFailed": "Your video wasn't saved. Try again.",
+  "@saveFailed": {
+    "description": "Saving failed for an unknown reason."
+  },
+  "saveInterrupted": "Your last video wasn't saved, because you shared something new.",
+  "@saveInterrupted": {
+    "description": "Shown when a new share stops a save."
+  }
 }

@@ -1,76 +1,29 @@
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vimp/src/app.dart';
 import 'package:vimp/src/native/native_api.g.dart';
 
-final _onePixel = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-);
-
-class _FakeMedia extends MediaHostApi {
-  _FakeMedia({this.shared, this.picked, this.readable = true});
-
-  MediaBatch? shared;
-  final MediaBatch? picked;
-  final bool readable;
-
-  @override
-  Future<MediaBatch?> takeInitialShare() async => shared;
-
-  @override
-  Future<MediaBatch?> pickMedia() async => picked;
-
-  @override
-  Future<Uint8List?> loadPreview(String uri, MediaKind kind, int size) async =>
-      readable ? _onePixel : null;
-}
-
-MediaBatch _batch(List<MediaKind> kinds, {int skipped = 0}) => MediaBatch(
-  items: [
-    for (final (index, kind) in kinds.indexed)
-      MediaItem(uri: 'content://media/$index', kind: kind),
-  ],
-  skipped: skipped,
-);
-
-Future<void> _open(WidgetTester tester, _FakeMedia media) async {
-  await tester.pumpWidget(VimpApp(media: media));
-  await tester.pumpAndSettle();
-}
-
-/// Sends a share the way the Kotlin code does while the app is open.
-Future<void> _shareWhileOpen(WidgetTester tester, MediaBatch batch) async {
-  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-    'dev.flutter.pigeon.vimp.ShareFlutterApi.onShare',
-    ShareFlutterApi.pigeonChannelCodec.encodeMessage(<Object?>[batch]),
-    (_) {},
-  );
-  await tester.pumpAndSettle();
-}
+import 'fakes.dart';
 
 const _start = 'Put your logo on a video';
 
 void main() {
   testWidgets('opens the video that was shared', (tester) async {
-    await _open(tester, _FakeMedia(shared: _batch([MediaKind.video])));
+    await open(tester, FakeMedia(shared: batchOf([MediaKind.video])));
 
     expect(find.text('Your video'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
   });
 
   testWidgets('a second share replaces the first', (tester) async {
-    await _open(tester, _FakeMedia(shared: _batch([MediaKind.video])));
-    await _shareWhileOpen(tester, _batch([MediaKind.photo, MediaKind.photo]));
+    await open(tester, FakeMedia(shared: batchOf([MediaKind.video])));
+    await shareWhileOpen(tester, batchOf([MediaKind.photo, MediaKind.photo]));
 
     expect(find.text('Your video'), findsNothing);
     expect(find.text('2 photos'), findsOneWidget);
   });
 
   testWidgets('says so when nothing shared can be used', (tester) async {
-    await _open(tester, _FakeMedia(shared: _batch([], skipped: 1)));
+    await open(tester, FakeMedia(shared: batchOf([], skipped: 1)));
 
     expect(find.text(_start), findsOneWidget);
     expect(
@@ -84,18 +37,18 @@ void main() {
   testWidgets('a good share clears the message about a bad one', (
     tester,
   ) async {
-    await _open(tester, _FakeMedia(shared: _batch([], skipped: 1)));
-    await _shareWhileOpen(tester, _batch([MediaKind.video]));
+    await open(tester, FakeMedia(shared: batchOf([], skipped: 1)));
+    await shareWhileOpen(tester, batchOf([MediaKind.video]));
 
     expect(find.text('Your video'), findsOneWidget);
     expect(find.textContaining('Pick one of those'), findsNothing);
   });
 
   testWidgets('says how many files were left out', (tester) async {
-    await _open(
+    await open(
       tester,
-      _FakeMedia(
-        shared: _batch([MediaKind.video, MediaKind.photo], skipped: 2),
+      FakeMedia(
+        shared: batchOf([MediaKind.video, MediaKind.photo], skipped: 2),
       ),
     );
 
@@ -107,9 +60,9 @@ void main() {
   });
 
   testWidgets('explains when a file cannot be opened', (tester) async {
-    await _open(
+    await open(
       tester,
-      _FakeMedia(shared: _batch([MediaKind.video]), readable: false),
+      FakeMedia(shared: batchOf([MediaKind.video]), readable: false),
     );
 
     expect(
@@ -121,7 +74,7 @@ void main() {
   testWidgets('picks from inside the app, and back returns to the start', (
     tester,
   ) async {
-    await _open(tester, _FakeMedia(picked: _batch([MediaKind.photo])));
+    await open(tester, FakeMedia(picked: batchOf([MediaKind.photo])));
     await tester.tap(find.text('Choose a video or photo'));
     await tester.pumpAndSettle();
     expect(find.text('Your photo'), findsOneWidget);
@@ -138,16 +91,16 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
-    await _open(tester, _FakeMedia());
+    await open(tester, FakeMedia());
     expect(tester.takeException(), isNull);
 
-    await _shareWhileOpen(tester, _batch([MediaKind.video, MediaKind.photo]));
+    await shareWhileOpen(tester, batchOf([MediaKind.video, MediaKind.photo]));
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('meets the tap size and contrast guidelines', (tester) async {
     final semantics = tester.ensureSemantics();
-    await _open(tester, _FakeMedia());
+    await open(tester, FakeMedia());
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));

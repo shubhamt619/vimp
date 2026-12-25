@@ -4,11 +4,17 @@ import '../l10n/app_localizations.dart';
 import 'look.dart';
 
 class StartScreen extends StatelessWidget {
-  const StartScreen({required this.onChoose, this.notice, super.key});
+  const StartScreen({
+    required this.onChoose,
+    required this.onBrand,
+    this.notice,
+    super.key,
+  });
 
   /// Shown in place of the usual help.
   final String? notice;
   final VoidCallback onChoose;
+  final VoidCallback onBrand;
 
   @override
   Widget build(BuildContext context) {
@@ -18,12 +24,20 @@ class StartScreen extends StatelessWidget {
       body: ScreenBody(
         children: [
           Padding(
-            padding: const EdgeInsets.all(Look.edge),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(Look.edge, 10, 8, 10),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const ExcludeSemantics(child: VimpMark(height: 28)),
-                const SizedBox(width: 10),
-                Expanded(child: Text(strings.appTitle, style: text.titleLarge)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ExcludeSemantics(child: VimpMark(height: 28)),
+                    const SizedBox(width: 10),
+                    Text(strings.appTitle, style: text.titleLarge),
+                  ],
+                ),
+                TextButton(onPressed: onBrand, child: Text(strings.yourBrand)),
               ],
             ),
           ),

@@ -3,14 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import 'batch_screen.dart';
+import 'brand_screen.dart';
+import 'native/native.dart';
 import 'native/native_api.g.dart';
 import 'start_screen.dart';
 
-/// Shows the start screen, or whatever was last shared or picked.
+/// Shows the start screen, the brand screen, or whatever was last shared.
 class Home extends StatefulWidget {
-  const Home({required this.media, super.key});
+  const Home({required this.native, super.key});
 
-  final MediaHostApi media;
+  final Native native;
 
   @override
   State<Home> createState() => _HomeState();
@@ -18,7 +20,10 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> implements ShareFlutterApi {
   bool _starting = true;
+  Brand _brand = Brand();
   MediaBatch? _batch;
+  bool _editingBrand = false;
+  bool _saving = false;
 
   /// Something the user should know, shown until they do the next thing.
   String? _notice;
@@ -37,16 +42,25 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
   }
 
   Future<void> _start() async {
+    try {
+      _brand = await widget.native.brand.loadBrand();
+    } on PlatformException {
+      // The user can still add a logo, so carry on without one.
+    }
     MediaBatch? share;
     try {
-      share = await widget.media.takeInitialShare();
+      share = await widget.native.media.takeInitialShare();
     } on PlatformException {
       // The start screen still works, so carry on without the share.
     }
     if (!mounted) return;
     setState(() => _starting = false);
     // Something shared while the app was starting is newer, so it wins.
-    if (share != null && _batch == null) _open(share);
+    if (_batch == null) {
+      if (share != null) _open(share);
+    } else {
+      setState(() => _editingBrand = _brand.logo == null);
+    }
   }
 
   @override
@@ -56,18 +70,22 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
     if (!mounted) return;
     final strings = AppLocalizations.of(context);
     setState(() {
-      _batch = batch.items.isEmpty ? null : batch;
       _notice = switch (batch) {
         MediaBatch(items: []) => strings.nothingUsable,
+        _ when _saving => strings.saveInterrupted,
         MediaBatch(skipped: > 0) => strings.someSkipped(batch.skipped),
         _ => null,
       };
+      _batch = batch.items.isEmpty ? null : batch;
+      _saving = false;
+      // A video needs a logo first. The user comes back to it afterwards.
+      _editingBrand = _batch != null && _brand.logo == null;
     });
   }
 
   Future<void> _pick() async {
     try {
-      final batch = await widget.media.pickMedia();
+      final batch = await widget.native.media.pickMedia();
       if (batch != null) _open(batch);
     } on PlatformException {
       if (!mounted) return;
@@ -77,26 +95,43 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
   }
 
   void _close() => setState(() {
+    if (_editingBrand) {
+      _editingBrand = false;
+      return;
+    }
     _batch = null;
     _notice = null;
+    _saving = false;
   });
+
+  void _editBrand() => setState(() => _editingBrand = true);
 
   @override
   Widget build(BuildContext context) {
-    if (_starting && _batch == null) return const Scaffold();
+    if (_starting) return const Scaffold();
     final batch = _batch;
     return PopScope(
-      canPop: batch == null,
+      canPop: batch == null && !_editingBrand,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
-      child: batch == null
-          ? StartScreen(notice: _notice, onChoose: _pick)
+      child: _editingBrand
+          ? BrandScreen(
+              brand: _brand,
+              api: widget.native.brand,
+              onChanged: (brand) => setState(() => _brand = brand),
+              onClose: _close,
+            )
+          : batch == null
+          ? StartScreen(notice: _notice, onChoose: _pick, onBrand: _editBrand)
           : BatchScreen(
               key: ObjectKey(batch),
               batch: batch,
               notice: _notice,
-              media: widget.media,
+              native: widget.native,
+              hasLogo: _brand.logo != null,
+              onAddLogo: _editBrand,
+              onSaving: (saving) => _saving = saving,
               onClose: _close,
             ),
     );

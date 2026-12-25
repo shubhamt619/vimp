@@ -1,5 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only Android 9 and older need these to save to the gallery. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <!-- Backup is off so that logos never leave the phone. -->
     <application
+        android:allowBackup="false"
         android:label="Vimp"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

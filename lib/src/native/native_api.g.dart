@@ -113,6 +113,30 @@ int _deepHash(Object? value) {
 
 enum MediaKind { video, photo }
 
+enum LogoSlot { main, lightVideos }
+
+/// Why a file can't be used as a logo.
+enum LogoProblem {
+  notPng,
+  fileTooBig,
+  tooSmall,
+  tooLarge,
+  solidBackground,
+  mostlyEmpty,
+  unreadable,
+}
+
+enum LogoPlacement { topLeft, topRight, bottomLeft, bottomCentre, bottomRight }
+
+enum ExportOutcome {
+  saved,
+  cancelled,
+  noStoragePermission,
+  noSpace,
+  unsupportedVideo,
+  failed,
+}
+
 class MediaItem {
   MediaItem({required this.uri, required this.kind});
 
@@ -203,6 +227,147 @@ class MediaBatch {
   }
 }
 
+/// The user's logos, as PNG pictures to show on screen. They are null until added.
+class Brand {
+  Brand({this.logo, this.lightVideoLogo});
+
+  Uint8List? logo;
+
+  /// Used where a video is light. Without it, [logo] is used everywhere.
+  Uint8List? lightVideoLogo;
+
+  List<Object?> _toList() {
+    return <Object?>[logo, lightVideoLogo];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static Brand decode(Object result) {
+    result as List<Object?>;
+    return Brand(
+      logo: result[0] as Uint8List?,
+      lightVideoLogo: result[1] as Uint8List?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! Brand || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(logo, other.logo) &&
+        _deepEquals(lightVideoLogo, other.lightVideoLogo);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'Brand(logo: $logo, lightVideoLogo: $lightVideoLogo)';
+  }
+}
+
+/// The brand after picking a logo. If there is a [problem], nothing changed.
+class LogoPick {
+  LogoPick({required this.brand, this.problem});
+
+  Brand brand;
+
+  LogoProblem? problem;
+
+  List<Object?> _toList() {
+    return <Object?>[brand, problem];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static LogoPick decode(Object result) {
+    result as List<Object?>;
+    return LogoPick(
+      brand: result[0]! as Brand,
+      problem: result[1] as LogoProblem?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! LogoPick || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(brand, other.brand) &&
+        _deepEquals(problem, other.problem);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'LogoPick(brand: $brand, problem: $problem)';
+  }
+}
+
+class ExportResult {
+  ExportResult({required this.outcome, this.uri});
+
+  ExportOutcome outcome;
+
+  /// The new video in the gallery, when [outcome] is saved.
+  String? uri;
+
+  List<Object?> _toList() {
+    return <Object?>[outcome, uri];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static ExportResult decode(Object result) {
+    result as List<Object?>;
+    return ExportResult(
+      outcome: result[0]! as ExportOutcome,
+      uri: result[1] as String?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ExportResult || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(outcome, other.outcome) && _deepEquals(uri, other.uri);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'ExportResult(outcome: $outcome, uri: $uri)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -213,11 +378,32 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is MediaKind) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    } else if (value is MediaItem) {
+    } else if (value is LogoSlot) {
       buffer.putUint8(130);
+      writeValue(buffer, value.index);
+    } else if (value is LogoProblem) {
+      buffer.putUint8(131);
+      writeValue(buffer, value.index);
+    } else if (value is LogoPlacement) {
+      buffer.putUint8(132);
+      writeValue(buffer, value.index);
+    } else if (value is ExportOutcome) {
+      buffer.putUint8(133);
+      writeValue(buffer, value.index);
+    } else if (value is MediaItem) {
+      buffer.putUint8(134);
       writeValue(buffer, value.encode());
     } else if (value is MediaBatch) {
-      buffer.putUint8(131);
+      buffer.putUint8(135);
+      writeValue(buffer, value.encode());
+    } else if (value is Brand) {
+      buffer.putUint8(136);
+      writeValue(buffer, value.encode());
+    } else if (value is LogoPick) {
+      buffer.putUint8(137);
+      writeValue(buffer, value.encode());
+    } else if (value is ExportResult) {
+      buffer.putUint8(138);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -231,9 +417,27 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : MediaKind.values[value];
       case 130:
-        return MediaItem.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : LogoSlot.values[value];
       case 131:
+        final value = readValue(buffer) as int?;
+        return value == null ? null : LogoProblem.values[value];
+      case 132:
+        final value = readValue(buffer) as int?;
+        return value == null ? null : LogoPlacement.values[value];
+      case 133:
+        final value = readValue(buffer) as int?;
+        return value == null ? null : ExportOutcome.values[value];
+      case 134:
+        return MediaItem.decode(readValue(buffer)!);
+      case 135:
         return MediaBatch.decode(readValue(buffer)!);
+      case 136:
+        return Brand.decode(readValue(buffer)!);
+      case 137:
+        return LogoPick.decode(readValue(buffer)!);
+      case 138:
+        return ExportResult.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -319,6 +523,202 @@ class MediaHostApi {
       isNullValid: true,
     );
     return pigeonVar_replyValue as Uint8List?;
+  }
+}
+
+class BrandHostApi {
+  /// Constructor for [BrandHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  BrandHostApi({
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) : pigeonVar_binaryMessenger = binaryMessenger,
+       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+           ? '.$messageChannelSuffix'
+           : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<Brand> loadBrand() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.BrandHostApi.loadBrand$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as Brand;
+  }
+
+  /// Lets the user pick a logo, checks it and stores it. Returns null if the
+  /// user goes back.
+  Future<LogoPick?> pickLogo(LogoSlot slot) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.BrandHostApi.pickLogo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[slot],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as LogoPick?;
+  }
+
+  Future<Brand> removeLogo(LogoSlot slot) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.BrandHostApi.removeLogo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[slot],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as Brand;
+  }
+}
+
+class ExportHostApi {
+  /// Constructor for [ExportHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  ExportHostApi({
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) : pigeonVar_binaryMessenger = binaryMessenger,
+       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+           ? '.$messageChannelSuffix'
+           : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Saves a copy of the video with the logo on it to the gallery.
+  Future<ExportResult> exportVideo(String uri, LogoPlacement placement) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.ExportHostApi.exportVideo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[uri, placement],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as ExportResult;
+  }
+
+  /// Stops the export that is running, if any, and removes its files.
+  Future<void> cancelExport() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.ExportHostApi.cancelExport$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Opens the Android share list for saved videos.
+  Future<void> shareVideos(List<String> uris) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.ExportHostApi.shareVideos$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[uris],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+}
+
+abstract class ExportFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  void onProgress(int percent);
+
+  static void setUp(
+    ExportFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty
+        ? '.$messageChannelSuffix'
+        : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.vimp.ExportFlutterApi.onProgress$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final int arg_percent = args[0]! as int;
+          try {
+            api.onProgress(arg_percent);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
   }
 }
 
