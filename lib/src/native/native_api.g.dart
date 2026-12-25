@@ -133,7 +133,7 @@ enum ExportOutcome {
   cancelled,
   noStoragePermission,
   noSpace,
-  unsupportedVideo,
+  unsupported,
   failed,
 }
 
@@ -229,15 +229,18 @@ class MediaBatch {
 
 /// The user's logos, as PNG pictures to show on screen. They are null until added.
 class Brand {
-  Brand({this.logo, this.lightVideoLogo});
+  Brand({this.logo, this.lightVideoLogo, required this.placement});
 
   Uint8List? logo;
 
   /// Used where a video is light. Without it, [logo] is used everywhere.
   Uint8List? lightVideoLogo;
 
+  /// Where the user last put the logo.
+  LogoPlacement placement;
+
   List<Object?> _toList() {
-    return <Object?>[logo, lightVideoLogo];
+    return <Object?>[logo, lightVideoLogo, placement];
   }
 
   Object encode() {
@@ -249,6 +252,7 @@ class Brand {
     return Brand(
       logo: result[0] as Uint8List?,
       lightVideoLogo: result[1] as Uint8List?,
+      placement: result[2]! as LogoPlacement,
     );
   }
 
@@ -262,7 +266,8 @@ class Brand {
       return true;
     }
     return _deepEquals(logo, other.logo) &&
-        _deepEquals(lightVideoLogo, other.lightVideoLogo);
+        _deepEquals(lightVideoLogo, other.lightVideoLogo) &&
+        _deepEquals(placement, other.placement);
   }
 
   @override
@@ -271,7 +276,7 @@ class Brand {
 
   @override
   String toString() {
-    return 'Brand(logo: $logo, lightVideoLogo: $lightVideoLogo)';
+    return 'Brand(logo: $logo, lightVideoLogo: $lightVideoLogo, placement: $placement)';
   }
 }
 
@@ -322,12 +327,144 @@ class LogoPick {
   }
 }
 
+/// Where the logo goes for one placement, in pixels of the preview picture.
+class PreviewSpot {
+  PreviewSpot({
+    required this.placement,
+    required this.logo,
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.height,
+  });
+
+  LogoPlacement placement;
+
+  /// The logo that suits the picture there.
+  LogoSlot logo;
+
+  int left;
+
+  int top;
+
+  int width;
+
+  int height;
+
+  List<Object?> _toList() {
+    return <Object?>[placement, logo, left, top, width, height];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PreviewSpot decode(Object result) {
+    result as List<Object?>;
+    return PreviewSpot(
+      placement: result[0]! as LogoPlacement,
+      logo: result[1]! as LogoSlot,
+      left: result[2]! as int,
+      top: result[3]! as int,
+      width: result[4]! as int,
+      height: result[5]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PreviewSpot || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(placement, other.placement) &&
+        _deepEquals(logo, other.logo) &&
+        _deepEquals(left, other.left) &&
+        _deepEquals(top, other.top) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PreviewSpot(placement: $placement, logo: $logo, left: $left, top: $top, width: $width, height: $height)';
+  }
+}
+
+class LogoPreview {
+  LogoPreview({
+    required this.picture,
+    required this.width,
+    required this.height,
+    required this.spots,
+  });
+
+  /// A JPEG, without the logo on it.
+  Uint8List picture;
+
+  int width;
+
+  int height;
+
+  /// One for each placement, or none until there is a logo.
+  List<PreviewSpot> spots;
+
+  List<Object?> _toList() {
+    return <Object?>[picture, width, height, spots];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static LogoPreview decode(Object result) {
+    result as List<Object?>;
+    return LogoPreview(
+      picture: result[0]! as Uint8List,
+      width: result[1]! as int,
+      height: result[2]! as int,
+      spots: (result[3]! as List<Object?>).cast<PreviewSpot>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! LogoPreview || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(picture, other.picture) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(spots, other.spots);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'LogoPreview(picture: $picture, width: $width, height: $height, spots: $spots)';
+  }
+}
+
 class ExportResult {
   ExportResult({required this.outcome, this.uri});
 
   ExportOutcome outcome;
 
-  /// The new video in the gallery, when [outcome] is saved.
+  /// The new file in the gallery, when [outcome] is saved.
   String? uri;
 
   List<Object?> _toList() {
@@ -402,8 +539,14 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is LogoPick) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is ExportResult) {
+    } else if (value is PreviewSpot) {
       buffer.putUint8(138);
+      writeValue(buffer, value.encode());
+    } else if (value is LogoPreview) {
+      buffer.putUint8(139);
+      writeValue(buffer, value.encode());
+    } else if (value is ExportResult) {
+      buffer.putUint8(140);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -437,6 +580,10 @@ class _PigeonCodec extends StandardMessageCodec {
       case 137:
         return LogoPick.decode(readValue(buffer)!);
       case 138:
+        return PreviewSpot.decode(readValue(buffer)!);
+      case 139:
+        return LogoPreview.decode(readValue(buffer)!);
+      case 140:
         return ExportResult.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -524,6 +671,27 @@ class MediaHostApi {
     );
     return pigeonVar_replyValue as Uint8List?;
   }
+
+  /// A larger preview that says where the logo goes, or null if it can't be read.
+  Future<LogoPreview?> loadLogoPreview(MediaItem item, int maxSize) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.MediaHostApi.loadLogoPreview$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[item, maxSize],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as LogoPreview?;
+  }
 }
 
 class BrandHostApi {
@@ -602,6 +770,26 @@ class BrandHostApi {
     );
     return pigeonVar_replyValue! as Brand;
   }
+
+  /// Remembers where the user put the logo.
+  Future<void> setPlacement(LogoPlacement placement) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.BrandHostApi.setPlacement$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[placement],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
 }
 
 class ExportHostApi {
@@ -621,17 +809,17 @@ class ExportHostApi {
 
   final String pigeonVar_messageChannelSuffix;
 
-  /// Saves a copy of the video with the logo on it to the gallery.
-  Future<ExportResult> exportVideo(String uri, LogoPlacement placement) async {
+  /// Saves a copy of the video or photo with the logo on it to the gallery.
+  Future<ExportResult> export(MediaItem item, LogoPlacement placement) async {
     final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.ExportHostApi.exportVideo$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.vimp.ExportHostApi.export$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[uri, placement],
+      <Object?>[item, placement],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
@@ -660,17 +848,17 @@ class ExportHostApi {
     );
   }
 
-  /// Opens the Android share list for saved videos.
-  Future<void> shareVideos(List<String> uris) async {
+  /// Opens the Android share list for saved videos and photos.
+  Future<void> shareSaved(List<MediaItem> items) async {
     final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.ExportHostApi.shareVideos$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.vimp.ExportHostApi.shareSaved$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[uris],
+      <Object?>[items],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(

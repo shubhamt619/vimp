@@ -160,23 +160,24 @@
   "@logoFailed": {
     "description": "Storing or removing a logo went wrong."
   },
-  "logoGoesBottomRight": "Your logo goes in the bottom right corner.",
-  "@logoGoesBottomRight": {
+  "moveLogo": "Tap a dotted box to move your logo.",
+  "@moveLogo": {
     "description": "Shown above the save button."
   },
-  "photosNotYet": "Vimp can't add your logo to photos yet. We're building that next.",
-  "@photosNotYet": {
-    "description": "Shown when only photos were shared."
-  },
-  "onlyVideosSaved": "Only the videos will be saved. Vimp can't add your logo to photos yet.",
-  "@onlyVideosSaved": {
-    "description": "Shown for a mix of videos and photos."
+  "logoPlace": "{place, select, topLeft{Logo in the top left} topRight{Logo in the top right} bottomLeft{Logo in the bottom left} bottomCentre{Logo at the bottom, in the middle} other{Logo in the bottom right}}",
+  "@logoPlace": {
+    "description": "Read aloud for the logo and for each dotted box.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
   },
   "save": "Save & share",
   "@save": {
-    "description": "Button that makes the new videos."
+    "description": "Button that makes the new videos and photos."
   },
-  "saving": "{total, plural, =1{Adding your logo: {percent}%} other{Video {number} of {total}: {percent}%}}",
+  "saving": "{total, plural, =1{Adding your logo: {percent}%} other{{number} of {total}: {percent}%}}",
   "@saving": {
     "description": "Shown while saving.",
     "placeholders": {
@@ -195,9 +196,9 @@
   "@cancel": {
     "description": "Button that stops saving."
   },
-  "saved": "{count, plural, =1{Saved to your gallery} other{{count} videos saved to your gallery}}",
+  "saved": "{count, plural, =1{Saved to your gallery} other{{count} saved to your gallery}}",
   "@saved": {
-    "description": "Title when the new videos are ready.",
+    "description": "Title when the new files are ready.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -208,9 +209,9 @@
   "@shareNow": {
     "description": "Button that opens the Android share list."
   },
-  "someNotSaved": "{count, plural, =1{1 video wasn't saved.} other{{count} videos weren't saved.}}",
+  "someNotSaved": "{count, plural, =1{1 file wasn't saved.} other{{count} files weren't saved.}}",
   "@someNotSaved": {
-    "description": "Shown when only some videos were saved.",
+    "description": "Shown when only some files were saved.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -225,15 +226,25 @@
   "@noSpace": {
     "description": "Saving failed."
   },
-  "unsupportedVideo": "Your phone can't open this video. Try another one.",
-  "@unsupportedVideo": {
-    "description": "Saving failed."
+  "unsupported": "Your phone can't open this {kind, select, video{video} other{photo}}. Try another one.",
+  "@unsupported": {
+    "description": "Saving failed.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
   },
-  "saveFailed": "Your video wasn't saved. Try again.",
+  "saveFailed": "Your {kind, select, video{video} other{photo}} wasn't saved. Try again.",
   "@saveFailed": {
-    "description": "Saving failed for an unknown reason."
+    "description": "Saving failed for an unknown reason.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
   },
-  "saveInterrupted": "Your last video wasn't saved, because you shared something new.",
+  "saveInterrupted": "Your last save was stopped, because you shared something new.",
   "@saveInterrupted": {
     "description": "Shown when a new share stops a save."
   }

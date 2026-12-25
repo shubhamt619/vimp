@@ -71,4 +71,13 @@ class LogoTest {
         assertTrue(BrandLogos.isPng(png))
         assertFalse(BrandLogos.isPng(jpg))
     }
+
+    @Test
+    fun `only photos over 32 megapixels are made smaller`() {
+        val most = 32_000_000L
+        assertEquals(1, PhotoExporter.sampleSize(4080, 3060, most))
+        assertEquals(1, PhotoExporter.sampleSize(6000, 4000, most))
+        assertEquals(2, PhotoExporter.sampleSize(8160, 6120, most))
+        assertEquals(4, PhotoExporter.sampleSize(16320, 12240, most))
+    }
 }

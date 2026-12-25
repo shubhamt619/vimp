@@ -22,41 +22,46 @@ void main() {
     expect(find.text('Saved to your gallery'), findsOneWidget);
 
     await tapText(tester, 'Share now');
-    expect(export.shared, ['content://gallery/new']);
+    expect(export.shared!.single.uri, 'content://gallery/new');
 
     await tapText(tester, 'Done');
     expect(find.text('Choose a video or photo'), findsOneWidget);
   });
 
-  testWidgets('saves several videos and says when one could not be', (
-    tester,
-  ) async {
-    await openWith(tester, [
-      MediaKind.video,
-      MediaKind.photo,
-      MediaKind.video,
-      MediaKind.video,
-    ]);
-    expect(find.textContaining('Only the videos'), findsOneWidget);
-    await tapText(tester, 'Save & share');
-    expect(find.text('Video 1 of 3: 0%'), findsOneWidget);
+  testWidgets(
+    'saves videos and photos together and says when one could not be',
+    (tester) async {
+      await openWith(tester, [
+        MediaKind.video,
+        MediaKind.photo,
+        MediaKind.photo,
+      ]);
+      await tapText(tester, 'Save & share');
+      expect(find.text('1 of 3: 0%'), findsOneWidget);
 
-    for (final outcome in [
-      ExportOutcome.saved,
-      ExportOutcome.unsupportedVideo,
-      ExportOutcome.saved,
-    ]) {
-      export.finish(outcome);
-      await tester.pumpAndSettle();
-    }
-    expect(export.exported, [
-      'content://media/0',
-      'content://media/2',
-      'content://media/3',
-    ]);
-    expect(find.text('2 videos saved to your gallery'), findsOneWidget);
-    expect(find.text("1 video wasn't saved."), findsOneWidget);
-  });
+      for (final outcome in [
+        ExportOutcome.saved,
+        ExportOutcome.unsupported,
+        ExportOutcome.saved,
+      ]) {
+        export.finish(outcome);
+        await tester.pumpAndSettle();
+      }
+      expect(export.exported, [
+        'content://media/0',
+        'content://media/1',
+        'content://media/2',
+      ]);
+      expect(find.text('2 saved to your gallery'), findsOneWidget);
+      expect(find.text("1 file wasn't saved."), findsOneWidget);
+
+      await tapText(tester, 'Share now');
+      expect(
+        [for (final item in export.shared!) item.kind],
+        [MediaKind.video, MediaKind.photo],
+      );
+    },
+  );
 
   testWidgets('a tall video leaves room for the save button', (tester) async {
     await open(
@@ -93,7 +98,7 @@ void main() {
     for (final (outcome, words) in [
       (ExportOutcome.noStoragePermission, 'needs permission'),
       (ExportOutcome.noSpace, 'phone is full'),
-      (ExportOutcome.unsupportedVideo, "can't open this video"),
+      (ExportOutcome.unsupported, "can't open this video"),
       (ExportOutcome.failed, "wasn't saved"),
     ]) {
       await tapText(tester, 'Save & share');
@@ -110,14 +115,16 @@ void main() {
 
     expect(export.cancels, 1);
     expect(find.text('2 videos'), findsOneWidget);
-    expect(find.textContaining("last video wasn't saved"), findsOneWidget);
+    expect(find.textContaining('last save was stopped'), findsOneWidget);
     expect(find.text('Save & share'), findsOneWidget);
   });
 
-  testWidgets('photos cannot be saved yet', (tester) async {
+  testWidgets('talks about a photo when a photo was not saved', (tester) async {
     await openWith(tester, [MediaKind.photo]);
-    expect(find.text('Save & share'), findsNothing);
-    expect(find.textContaining('photos yet'), findsOneWidget);
+    await tapText(tester, 'Save & share');
+    export.finish(ExportOutcome.failed);
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Your photo wasn't saved"), findsOneWidget);
   });
 
   testWidgets('fits a small phone with very large text', (tester) async {
