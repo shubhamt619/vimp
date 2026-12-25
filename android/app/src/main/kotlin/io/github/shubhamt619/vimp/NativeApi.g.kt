@@ -265,7 +265,7 @@ enum class ExportOutcome(val raw: Int) {
   CANCELLED(1),
   NO_STORAGE_PERMISSION(2),
   NO_SPACE(3),
-  UNSUPPORTED_VIDEO(4),
+  UNSUPPORTED(4),
   FAILED(5);
 
   companion object {
@@ -372,20 +372,24 @@ data class MediaBatch (
 data class Brand (
   val logo: ByteArray? = null,
   /** Used where a video is light. Without it, [logo] is used everywhere. */
-  val lightVideoLogo: ByteArray? = null
+  val lightVideoLogo: ByteArray? = null,
+  /** Where the user last put the logo. */
+  val placement: LogoPlacement
 )
  {
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): Brand {
       val logo = pigeonVar_list[0] as ByteArray?
       val lightVideoLogo = pigeonVar_list[1] as ByteArray?
-      return Brand(logo, lightVideoLogo)
+      val placement = pigeonVar_list[2] as LogoPlacement
+      return Brand(logo, lightVideoLogo, placement)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       logo,
       lightVideoLogo,
+      placement,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -396,17 +400,18 @@ data class Brand (
       return true
     }
     val other = other as Brand
-    return NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.lightVideoLogo, other.lightVideoLogo)
+    return NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.lightVideoLogo, other.lightVideoLogo) && NativeApiPigeonUtils.deepEquals(this.placement, other.placement)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.logo)
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.lightVideoLogo)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.placement)
     return result
   }
   override fun toString(): String {
-    return "Brand(logo=${logo?.contentToString()}, lightVideoLogo=${lightVideoLogo?.contentToString()})"
+    return "Brand(logo=${logo?.contentToString()}, lightVideoLogo=${lightVideoLogo?.contentToString()}, placement=$placement)"
   }
 }
 
@@ -455,10 +460,123 @@ data class LogoPick (
   }
 }
 
+/**
+ * Where the logo goes for one placement, in pixels of the preview picture.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class PreviewSpot (
+  val placement: LogoPlacement,
+  /** The logo that suits the picture there. */
+  val logo: LogoSlot,
+  val left: Long,
+  val top: Long,
+  val width: Long,
+  val height: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PreviewSpot {
+      val placement = pigeonVar_list[0] as LogoPlacement
+      val logo = pigeonVar_list[1] as LogoSlot
+      val left = pigeonVar_list[2] as Long
+      val top = pigeonVar_list[3] as Long
+      val width = pigeonVar_list[4] as Long
+      val height = pigeonVar_list[5] as Long
+      return PreviewSpot(placement, logo, left, top, width, height)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      placement,
+      logo,
+      left,
+      top,
+      width,
+      height,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PreviewSpot
+    return NativeApiPigeonUtils.deepEquals(this.placement, other.placement) && NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.left, other.left) && NativeApiPigeonUtils.deepEquals(this.top, other.top) && NativeApiPigeonUtils.deepEquals(this.width, other.width) && NativeApiPigeonUtils.deepEquals(this.height, other.height)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.placement)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.logo)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.left)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.top)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.height)
+    return result
+  }
+  override fun toString(): String {
+    return "PreviewSpot(placement=$placement, logo=$logo, left=$left, top=$top, width=$width, height=$height)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class LogoPreview (
+  /** A JPEG, without the logo on it. */
+  val picture: ByteArray,
+  val width: Long,
+  val height: Long,
+  /** One for each placement, or none until there is a logo. */
+  val spots: List<PreviewSpot>
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): LogoPreview {
+      val picture = pigeonVar_list[0] as ByteArray
+      val width = pigeonVar_list[1] as Long
+      val height = pigeonVar_list[2] as Long
+      val spots = pigeonVar_list[3] as List<PreviewSpot>
+      return LogoPreview(picture, width, height, spots)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      picture,
+      width,
+      height,
+      spots,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as LogoPreview
+    return NativeApiPigeonUtils.deepEquals(this.picture, other.picture) && NativeApiPigeonUtils.deepEquals(this.width, other.width) && NativeApiPigeonUtils.deepEquals(this.height, other.height) && NativeApiPigeonUtils.deepEquals(this.spots, other.spots)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.picture)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.spots)
+    return result
+  }
+  override fun toString(): String {
+    return "LogoPreview(picture=${picture.contentToString()}, width=$width, height=$height, spots=$spots)"
+  }
+}
+
 /** Generated class from Pigeon that represents data sent in messages. */
 data class ExportResult (
   val outcome: ExportOutcome,
-  /** The new video in the gallery, when [outcome] is saved. */
+  /** The new file in the gallery, when [outcome] is saved. */
   val uri: String? = null
 )
  {
@@ -546,6 +664,16 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
       }
       138.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
+          PreviewSpot.fromList(it)
+        }
+      }
+      139.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          LogoPreview.fromList(it)
+        }
+      }
+      140.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
           ExportResult.fromList(it)
         }
       }
@@ -590,8 +718,16 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
         stream.write(137)
         writeValue(stream, value.toList())
       }
-      is ExportResult -> {
+      is PreviewSpot -> {
         stream.write(138)
+        writeValue(stream, value.toList())
+      }
+      is LogoPreview -> {
+        stream.write(139)
+        writeValue(stream, value.toList())
+      }
+      is ExportResult -> {
+        stream.write(140)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -611,6 +747,8 @@ interface MediaHostApi {
   suspend fun pickMedia(): MediaBatch?
   /** A JPEG preview no larger than [maxSize] pixels, or null if it can't be read. */
   suspend fun loadPreview(uri: String, kind: MediaKind, maxSize: Long): ByteArray?
+  /** A larger preview that says where the logo goes, or null if it can't be read. */
+  suspend fun loadLogoPreview(item: MediaItem, maxSize: Long): LogoPreview?
 
   companion object {
     /** The codec used by MediaHostApi. */
@@ -674,6 +812,26 @@ interface MediaHostApi {
           channel.setMessageHandler(null)
         }
       }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.MediaHostApi.loadLogoPreview$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val itemArg = args[0] as MediaItem
+            val maxSizeArg = args[1] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.loadLogoPreview(itemArg, maxSizeArg))
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
     }
   }
 }
@@ -686,6 +844,8 @@ interface BrandHostApi {
    */
   suspend fun pickLogo(slot: LogoSlot): LogoPick?
   suspend fun removeLogo(slot: LogoSlot): Brand
+  /** Remembers where the user put the logo. */
+  suspend fun setPlacement(placement: LogoPlacement)
 
   companion object {
     /** The codec used by BrandHostApi. */
@@ -751,17 +911,37 @@ interface BrandHostApi {
           channel.setMessageHandler(null)
         }
       }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.BrandHostApi.setPlacement$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val placementArg = args[0] as LogoPlacement
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.setPlacement(placementArg)
+                listOf(null)
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
     }
   }
 }
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface ExportHostApi {
-  /** Saves a copy of the video with the logo on it to the gallery. */
-  suspend fun exportVideo(uri: String, placement: LogoPlacement): ExportResult
+  /** Saves a copy of the video or photo with the logo on it to the gallery. */
+  suspend fun export(item: MediaItem, placement: LogoPlacement): ExportResult
   /** Stops the export that is running, if any, and removes its files. */
   fun cancelExport()
-  /** Opens the Android share list for saved videos. */
-  fun shareVideos(uris: List<String>)
+  /** Opens the Android share list for saved videos and photos. */
+  fun shareSaved(items: List<MediaItem>)
 
   companion object {
     /** The codec used by ExportHostApi. */
@@ -773,15 +953,15 @@ interface ExportHostApi {
     fun setUp(binaryMessenger: BinaryMessenger, api: ExportHostApi?, messageChannelSuffix: String = "") {
       val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.exportVideo$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.export$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
-            val uriArg = args[0] as String
+            val itemArg = args[0] as MediaItem
             val placementArg = args[1] as LogoPlacement
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                listOf(api.exportVideo(uriArg, placementArg))
+                listOf(api.export(itemArg, placementArg))
               } catch (exception: Throwable) {
                 NativeApiPigeonUtils.wrapError(exception)
               }
@@ -809,13 +989,13 @@ interface ExportHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.shareVideos$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.shareSaved$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
-            val urisArg = args[0] as List<String>
+            val itemsArg = args[0] as List<MediaItem>
             val wrapped: List<Any?> = try {
-              api.shareVideos(urisArg)
+              api.shareSaved(itemsArg)
               listOf(null)
             } catch (exception: Throwable) {
               NativeApiPigeonUtils.wrapError(exception)

@@ -10,16 +10,30 @@ import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** The user's logos, kept in the app's private storage. Slow, so call it away from the main thread. */
+/** The user's logos and where they go, kept in the app's private storage. Slow, so call it away from the main thread. */
 class BrandLogos(private val context: Context) {
     private val folder = File(context.filesDir, "brand")
+    private val choices by lazy { context.getSharedPreferences("brand", Context.MODE_PRIVATE) }
 
     fun brand() = Brand(
         logo = file(LogoSlot.MAIN).bytesOrNull(),
         lightVideoLogo = file(LogoSlot.LIGHT_VIDEOS).bytesOrNull(),
+        placement = placement,
     )
 
-    fun bitmap(slot: LogoSlot): Bitmap? =
+    /** Where the user last put the logo. */
+    var placement: LogoPlacement
+        get() {
+            val name = choices.getString(PLACEMENT, null)
+            return LogoPlacement.entries.find { it.name == name } ?: LogoPlacement.BOTTOM_RIGHT
+        }
+        set(value) = choices.edit().putString(PLACEMENT, value.name).apply()
+
+    /** Returns null until there is a main logo. */
+    fun pair(): LogoPair? =
+        bitmap(LogoSlot.MAIN)?.let { LogoPair(it, bitmap(LogoSlot.LIGHT_VIDEOS)) }
+
+    private fun bitmap(slot: LogoSlot): Bitmap? =
         file(slot).takeIf(File::exists)?.let { BitmapFactory.decodeFile(it.path) }
 
     fun remove(slot: LogoSlot) {
@@ -108,6 +122,7 @@ class BrandLogos(private val context: Context) {
     private fun File.bytesOrNull(): ByteArray? = takeIf(File::exists)?.readBytes()
 
     companion object {
+        private const val PLACEMENT = "placement"
         private const val SMALLEST = 800
         private const val LARGEST = 4000
         private const val MOST_BYTES = 10 * 1024 * 1024

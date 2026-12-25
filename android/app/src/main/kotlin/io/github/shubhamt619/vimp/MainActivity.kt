@@ -34,9 +34,9 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostAp
     private var pendingPermission: CompletableDeferred<Boolean>? = null
     private var exporting: Deferred<ExportResult>? = null
     private val logos by lazy { BrandLogos(applicationContext) }
-    private val exporter by lazy {
-        VideoExporter(applicationContext, logos, Gallery(applicationContext))
-    }
+    private val gallery by lazy { Gallery(applicationContext) }
+    private val videoExporter by lazy { VideoExporter(applicationContext, logos, gallery) }
+    private val photoExporter by lazy { PhotoExporter(applicationContext, logos, gallery) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Turning the phone or returning from the recent apps list must not repeat an old share.
@@ -106,10 +106,20 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostAp
         logos.brand()
     }
 
-    override suspend fun exportVideo(uri: String, placement: LogoPlacement): ExportResult {
+    override suspend fun setPlacement(placement: LogoPlacement) = withContext(Dispatchers.IO) {
+        logos.placement = placement
+    }
+
+    override suspend fun export(item: MediaItem, placement: LogoPlacement): ExportResult {
         if (!canSave()) return ExportResult(ExportOutcome.NO_STORAGE_PERMISSION)
         exporting?.cancelAndJoin()
-        val export = scope.async { exporter.export(Uri.parse(uri), placement, ::showProgress) }
+        val uri = Uri.parse(item.uri)
+        val export = scope.async {
+            when (item.kind) {
+                MediaKind.VIDEO -> videoExporter.export(uri, placement, ::showProgress)
+                MediaKind.PHOTO -> photoExporter.export(uri, placement)
+            }
+        }
         exporting = export
         return try {
             export.await()
@@ -122,17 +132,21 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostAp
         exporting?.cancel()
     }
 
-    override fun shareVideos(uris: List<String>) {
-        val videos = ArrayList(uris.map(Uri::parse))
-        val send = if (videos.size == 1) {
-            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, videos.first())
+    override fun shareSaved(items: List<MediaItem>) {
+        val uris = ArrayList(items.map { Uri.parse(it.uri) })
+        val send = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
         } else {
             Intent(Intent.ACTION_SEND_MULTIPLE)
-                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, videos)
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         }
-        send.type = "video/mp4"
-        send.clipData = ClipData.newRawUri(null, videos.first()).apply {
-            videos.drop(1).forEach { addItem(ClipData.Item(it)) }
+        send.type = when (items.map { it.kind }.distinct().singleOrNull()) {
+            MediaKind.VIDEO -> "video/mp4"
+            MediaKind.PHOTO -> "image/jpeg"
+            null -> "*/*"
+        }
+        send.clipData = ClipData.newRawUri(null, uris.first()).apply {
+            uris.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val vimp = arrayOf(ComponentName(this, MainActivity::class.java))
@@ -206,9 +220,15 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostAp
     }
 
     override suspend fun loadPreview(uri: String, kind: MediaKind, maxSize: Long): ByteArray? =
+        preview { load(Uri.parse(uri), kind, maxSize.toInt()) }
+
+    override suspend fun loadLogoPreview(item: MediaItem, maxSize: Long): LogoPreview? =
+        preview { loadWithLogo(Uri.parse(item.uri), item.kind, maxSize.toInt(), logos.pair()) }
+
+    private suspend fun <T> preview(load: MediaPreviews.() -> T): T? =
         withContext(previewReaders) {
             try {
-                MediaPreviews(applicationContext).load(Uri.parse(uri), kind, maxSize.toInt())
+                MediaPreviews(applicationContext).load()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

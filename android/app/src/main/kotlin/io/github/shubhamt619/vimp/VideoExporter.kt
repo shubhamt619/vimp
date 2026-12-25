@@ -2,7 +2,6 @@ package io.github.shubhamt619.vimp
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Log
@@ -54,16 +53,16 @@ class VideoExporter(
                 effectsFor(uri, placement)
             }
             transform(uri, effects, file, onProgress)
-            ExportResult(ExportOutcome.SAVED, gallery.save(file).toString())
+            ExportResult(ExportOutcome.SAVED, gallery.save(file, MediaKind.VIDEO).toString())
         } catch (error: UnsupportedVideo) {
             Log.w(TAG, "Video can't be read", error)
-            ExportResult(ExportOutcome.UNSUPPORTED_VIDEO)
+            ExportResult(ExportOutcome.UNSUPPORTED)
         } catch (error: ExportException) {
             Log.w(TAG, "Export failed: ${error.errorCodeName}", error)
             ExportResult(outcomeOf(error))
         } catch (error: IOException) {
             Log.w(TAG, "Video not saved", error)
-            ExportResult(if (isFull()) ExportOutcome.NO_SPACE else ExportOutcome.FAILED)
+            ExportResult(if (gallery.isFull) ExportOutcome.NO_SPACE else ExportOutcome.FAILED)
         } finally {
             file.delete()
         }
@@ -88,16 +87,10 @@ class VideoExporter(
         }
     }
 
-    /** Uses the logo for light videos only if there is one and the video is light behind it. */
     private fun logoFor(retriever: MediaMetadataRetriever, placement: LogoPlacement): Bitmap {
-        val main = logos.bitmap(LogoSlot.MAIN) ?: throw IOException("No logo")
-        val forLight = logos.bitmap(LogoSlot.LIGHT_VIDEOS) ?: return main
-        val frame = retriever.getFrameAtTime(0) ?: return main
-        val spot = LogoLayout.spot(frame.width, frame.height, main.width, main.height, placement)
-        val behind = Bitmap.createBitmap(frame, spot.left, spot.top, spot.width, spot.height)
-        val average = Bitmap.createScaledBitmap(behind.scaledTo(8, 8), 8, 8, true)
-        val pixels = IntArray(64).also { average.getPixels(it, 0, 8, 0, 0, 8, 8) }
-        return if (pixels.map(Color::luminance).average() > LIGHT) forLight else main
+        val pair = logos.pair() ?: throw IOException("No logo")
+        val frame = retriever.getFrameAtTime(0) ?: return pair.main
+        return pair.on(frame, placement).bitmap
     }
 
     private suspend fun transform(
@@ -151,12 +144,10 @@ class VideoExporter(
     }
 
     private fun outcomeOf(error: ExportException): ExportOutcome = when {
-        isFull() -> ExportOutcome.NO_SPACE
-        error.errorCode in UNSUPPORTED -> ExportOutcome.UNSUPPORTED_VIDEO
+        gallery.isFull -> ExportOutcome.NO_SPACE
+        error.errorCode in UNSUPPORTED -> ExportOutcome.UNSUPPORTED
         else -> ExportOutcome.FAILED
     }
-
-    private fun isFull() = context.cacheDir.usableSpace < 50L * 1024 * 1024
 
     private fun MediaMetadataRetriever.number(key: Int): Int =
         extractMetadata(key)?.toIntOrNull()
@@ -167,7 +158,6 @@ class VideoExporter(
     private companion object {
         const val TAG = "Vimp"
         const val SHORT_SIDE = 1080
-        const val LIGHT = 0.4
 
         val UNSUPPORTED = setOf(
             ExportException.ERROR_CODE_IO_UNSPECIFIED,

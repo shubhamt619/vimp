@@ -35,13 +35,45 @@ class FakeMedia extends MediaHostApi {
   @override
   Future<Uint8List?> loadPreview(String uri, MediaKind kind, int size) async =>
       readable ? picture ?? onePixel : null;
+
+  @override
+  Future<LogoPreview?> loadLogoPreview(MediaItem item, int maxSize) async {
+    if (!readable) return null;
+    final (width, height) = picture == null ? (900, 1000) : (400, 1600);
+    return LogoPreview(
+      picture: picture ?? onePixel,
+      width: width,
+      height: height,
+      spots: [
+        for (final (placement, left, top) in [
+          (LogoPlacement.topLeft, 0.04, 0.04),
+          (LogoPlacement.topRight, 0.78, 0.04),
+          (LogoPlacement.bottomLeft, 0.04, 0.8),
+          (LogoPlacement.bottomCentre, 0.41, 0.8),
+          (LogoPlacement.bottomRight, 0.78, 0.8),
+        ])
+          PreviewSpot(
+            placement: placement,
+            logo: placement == LogoPlacement.topLeft
+                ? LogoSlot.lightVideos
+                : LogoSlot.main,
+            left: (width * left).round(),
+            top: (height * top).round(),
+            width: (width * 0.18).round(),
+            height: (width * 0.18).round(),
+          ),
+      ],
+    );
+  }
 }
 
 class FakeBrand extends BrandHostApi {
-  FakeBrand({bool hasLogo = true})
+  FakeBrand({bool hasLogo = true, this.placement = LogoPlacement.bottomRight})
     : _logos = {if (hasLogo) LogoSlot.main: onePixel};
 
   final Map<LogoSlot, Uint8List> _logos;
+
+  LogoPlacement placement;
 
   /// What is wrong with the next logo picked.
   LogoProblem? problem;
@@ -49,6 +81,7 @@ class FakeBrand extends BrandHostApi {
   Brand get _brand => Brand(
     logo: _logos[LogoSlot.main],
     lightVideoLogo: _logos[LogoSlot.lightVideos],
+    placement: placement,
   );
 
   @override
@@ -65,12 +98,17 @@ class FakeBrand extends BrandHostApi {
     _logos.remove(slot);
     return _brand;
   }
+
+  @override
+  Future<void> setPlacement(LogoPlacement placement) async =>
+      this.placement = placement;
 }
 
 /// Each export waits until the test calls [finish].
 class FakeExport extends ExportHostApi {
   final exported = <String>[];
-  List<String>? shared;
+  final placements = <LogoPlacement>[];
+  List<MediaItem>? shared;
   int cancels = 0;
   Completer<ExportResult>? _running;
 
@@ -82,8 +120,9 @@ class FakeExport extends ExportHostApi {
   );
 
   @override
-  Future<ExportResult> exportVideo(String uri, LogoPlacement placement) {
-    exported.add(uri);
+  Future<ExportResult> export(MediaItem item, LogoPlacement placement) {
+    exported.add(item.uri);
+    placements.add(placement);
     return (_running = Completer()).future;
   }
 
@@ -94,7 +133,7 @@ class FakeExport extends ExportHostApi {
   }
 
   @override
-  Future<void> shareVideos(List<String> uris) async => shared = uris;
+  Future<void> shareSaved(List<MediaItem> items) async => shared = items;
 }
 
 MediaBatch batchOf(List<MediaKind> kinds, {int skipped = 0}) => MediaBatch(

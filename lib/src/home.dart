@@ -20,7 +20,7 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> implements ShareFlutterApi {
   bool _starting = true;
-  Brand _brand = Brand();
+  Brand _brand = Brand(placement: LogoPlacement.bottomRight);
   MediaBatch? _batch;
   bool _editingBrand = false;
   bool _saving = false;
@@ -78,7 +78,7 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
       };
       _batch = batch.items.isEmpty ? null : batch;
       _saving = false;
-      // A video needs a logo first. The user comes back to it afterwards.
+      // Nothing can be saved without a logo. The user comes back to it afterwards.
       _editingBrand = _batch != null && _brand.logo == null;
     });
   }
@@ -103,6 +103,21 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
     _notice = null;
     _saving = false;
   });
+
+  Future<void> _place(LogoPlacement placement) async {
+    setState(() {
+      _brand = Brand(
+        logo: _brand.logo,
+        lightVideoLogo: _brand.lightVideoLogo,
+        placement: placement,
+      );
+    });
+    try {
+      await widget.native.brand.setPlacement(placement);
+    } on PlatformException {
+      // It still applies now. It just won't be remembered for next time.
+    }
+  }
 
   void _editBrand() => setState(() => _editingBrand = true);
 
@@ -129,7 +144,8 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
               batch: batch,
               notice: _notice,
               native: widget.native,
-              hasLogo: _brand.logo != null,
+              brand: _brand,
+              onPlace: _place,
               onAddLogo: _editBrand,
               onSaving: (saving) => _saving = saving,
               onClose: _close,

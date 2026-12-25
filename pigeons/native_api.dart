@@ -32,12 +32,15 @@ class MediaBatch {
 
 /// The user's logos, as PNG pictures to show on screen. They are null until added.
 class Brand {
-  Brand({this.logo, this.lightVideoLogo});
+  Brand({this.logo, this.lightVideoLogo, required this.placement});
 
   final Uint8List? logo;
 
   /// Used where a video is light. Without it, [logo] is used everywhere.
   final Uint8List? lightVideoLogo;
+
+  /// Where the user last put the logo.
+  final LogoPlacement placement;
 }
 
 enum LogoSlot { main, lightVideos }
@@ -63,12 +66,50 @@ class LogoPick {
 
 enum LogoPlacement { topLeft, topRight, bottomLeft, bottomCentre, bottomRight }
 
+/// Where the logo goes for one placement, in pixels of the preview picture.
+class PreviewSpot {
+  PreviewSpot({
+    required this.placement,
+    required this.logo,
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.height,
+  });
+
+  final LogoPlacement placement;
+
+  /// The logo that suits the picture there.
+  final LogoSlot logo;
+  final int left;
+  final int top;
+  final int width;
+  final int height;
+}
+
+class LogoPreview {
+  LogoPreview({
+    required this.picture,
+    required this.width,
+    required this.height,
+    required this.spots,
+  });
+
+  /// A JPEG, without the logo on it.
+  final Uint8List picture;
+  final int width;
+  final int height;
+
+  /// One for each placement, or none until there is a logo.
+  final List<PreviewSpot> spots;
+}
+
 enum ExportOutcome {
   saved,
   cancelled,
   noStoragePermission,
   noSpace,
-  unsupportedVideo,
+  unsupported,
   failed,
 }
 
@@ -77,7 +118,7 @@ class ExportResult {
 
   final ExportOutcome outcome;
 
-  /// The new video in the gallery, when [outcome] is saved.
+  /// The new file in the gallery, when [outcome] is saved.
   final String? uri;
 }
 
@@ -94,6 +135,10 @@ abstract class MediaHostApi {
   /// A JPEG preview no larger than [maxSize] pixels, or null if it can't be read.
   @async
   Uint8List? loadPreview(String uri, MediaKind kind, int maxSize);
+
+  /// A larger preview that says where the logo goes, or null if it can't be read.
+  @async
+  LogoPreview? loadLogoPreview(MediaItem item, int maxSize);
 }
 
 @HostApi()
@@ -108,19 +153,23 @@ abstract class BrandHostApi {
 
   @async
   Brand removeLogo(LogoSlot slot);
+
+  /// Remembers where the user put the logo.
+  @async
+  void setPlacement(LogoPlacement placement);
 }
 
 @HostApi()
 abstract class ExportHostApi {
-  /// Saves a copy of the video with the logo on it to the gallery.
+  /// Saves a copy of the video or photo with the logo on it to the gallery.
   @async
-  ExportResult exportVideo(String uri, LogoPlacement placement);
+  ExportResult export(MediaItem item, LogoPlacement placement);
 
   /// Stops the export that is running, if any, and removes its files.
   void cancelExport();
 
-  /// Opens the Android share list for saved videos.
-  void shareVideos(List<String> uris);
+  /// Opens the Android share list for saved videos and photos.
+  void shareSaved(List<MediaItem> items);
 }
 
 @FlutterApi()

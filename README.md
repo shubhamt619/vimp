@@ -30,7 +30,7 @@ Move the logo, or switch off the intro, logo or outro. Each change is one tap.
 
 ### Brand photos
 
-Photos follow the same steps and get the logo only.
+Photos follow the same steps and get the logo only. The new photo doesn't include where it was taken.
 
 ![Pick several photos, share them to the app, and save them all with the logo.](docs/journeys/brand-photos.svg)
 
@@ -42,12 +42,13 @@ There is one Vimp app. Each business adds its own logo on its own phone.
 
 ## File rules
 
-These rules keep the finished video looking good.
+These rules keep the finished videos and photos looking good.
 
 | | Rule |
 | --- | --- |
 | **Logo file** | PNG with a see-through background, 800 to 4000 px on the longest side, up to 10 MB |
-| **Logo on the video** | Longest side is 18% of the video's shorter side, with a 4% margin and 85% opacity |
+| **Logo on videos and photos** | Longest side is 18% of the picture's shorter side, with a 4% margin and 85% opacity |
+| **Saved files** | Videos as MP4, up to 1080p. Photos as JPEG, at full size up to 32 megapixels |
 | **Intro and outro** | MP4 or MOV, at least 720p, cut to 2 to 4 seconds in the app |
 
 Scenes are cropped to fill the shape of your video, so keep the important part in the centre.

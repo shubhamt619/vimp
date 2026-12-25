@@ -44,22 +44,35 @@ class _MediaPreviewState extends State<MediaPreview> {
           return Image.memory(picture, fit: widget.fit, gaplessPlayback: true);
         }
         final failed = snapshot.connectionState == ConnectionState.done;
-        return ColoredBox(
-          color: Look.well,
-          child: failed && widget.explainFailure
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(Look.edge),
-                    child: Text(
-                      AppLocalizations.of(context).noPreview,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                )
-              : null,
-        );
+        return NoPicture(explain: failed && widget.explainFailure);
       },
+    );
+  }
+}
+
+/// Fills the space of a picture that is loading or can't be read.
+class NoPicture extends StatelessWidget {
+  const NoPicture({required this.explain, super.key});
+
+  /// Whether to say that the file can't be read.
+  final bool explain;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Look.well,
+      child: explain
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(Look.edge),
+                child: Text(
+                  AppLocalizations.of(context).noPreview,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          : null,
     );
   }
 }

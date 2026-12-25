@@ -2,70 +2,63 @@ package io.github.shubhamt619.vimp
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
-import android.graphics.Matrix
-import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.os.Build
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Makes small, upright preview pictures. Slow, so call it away from the main thread. */
 class MediaPreviews(private val context: Context) {
-    fun load(uri: Uri, kind: MediaKind, maxSize: Int): ByteArray? {
-        val bitmap = when (kind) {
-            MediaKind.VIDEO -> videoFrame(uri)
-            MediaKind.PHOTO -> photo(uri, maxSize)
-        } ?: return null
-        return ByteArrayOutputStream().use {
-            shrink(bitmap, maxSize).compress(Bitmap.CompressFormat.JPEG, 85, it)
-            it.toByteArray()
+    fun load(uri: Uri, kind: MediaKind, maxSize: Int): ByteArray =
+        jpeg(picture(uri, kind, maxSize))
+
+    /** Also says where the logo would go, using the same rules as the finished file. */
+    fun loadWithLogo(uri: Uri, kind: MediaKind, maxSize: Int, logos: LogoPair?): LogoPreview {
+        val picture = picture(uri, kind, maxSize)
+        val spots = LogoPlacement.entries.mapNotNull { placement ->
+            val logo = logos?.on(picture, placement) ?: return@mapNotNull null
+            PreviewSpot(
+                placement = placement,
+                logo = logo.slot,
+                left = logo.spot.left.toLong(),
+                top = logo.spot.top.toLong(),
+                width = logo.spot.width.toLong(),
+                height = logo.spot.height.toLong(),
+            )
         }
+        return LogoPreview(
+            picture = jpeg(picture),
+            width = picture.width.toLong(),
+            height = picture.height.toLong(),
+            spots = spots,
+        )
     }
 
-    private fun videoFrame(uri: Uri): Bitmap? {
+    private fun picture(uri: Uri, kind: MediaKind, maxSize: Int): Bitmap {
+        val picture = when (kind) {
+            MediaKind.VIDEO -> videoFrame(uri)
+            MediaKind.PHOTO ->
+                Photos(context).open(uri) { width, height -> sampleSize(width, height, maxSize) }
+        }
+        return shrink(picture, maxSize)
+    }
+
+    private fun jpeg(picture: Bitmap): ByteArray = ByteArrayOutputStream().use {
+        picture.compress(Bitmap.CompressFormat.JPEG, 85, it)
+        it.toByteArray()
+    }
+
+    private fun videoFrame(uri: Uri): Bitmap {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, uri)
-            retriever.getFrameAtTime(0)
+            retriever.getFrameAtTime(0) ?: throw IOException("No picture in the video")
         } finally {
             retriever.release()
         }
     }
-
-    private fun photo(uri: Uri, maxSize: Int): Bitmap? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val source = ImageDecoder.createSource(context.contentResolver, uri)
-            return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height, maxSize))
-            }
-        }
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        open(uri) { BitmapFactory.decodeStream(it, null, bounds) }
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxSize)
-        }
-        val bitmap = open(uri) { BitmapFactory.decodeStream(it, null, options) } ?: return null
-        val degrees = open(uri) { ExifInterface(it).rotationDegrees() } ?: 0
-        if (degrees == 0) return bitmap
-        val turn = Matrix().apply { postRotate(degrees.toFloat()) }
-        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, turn, true)
-    }
-
-    private fun <T> open(uri: Uri, read: (java.io.InputStream) -> T): T? =
-        context.contentResolver.openInputStream(uri)?.use(read)
-
-    private fun ExifInterface.rotationDegrees(): Int =
-        when (getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270
-            else -> 0
-        }
 
     private fun shrink(bitmap: Bitmap, maxSize: Int): Bitmap {
         val scale = maxSize.toFloat() / max(bitmap.width, bitmap.height)

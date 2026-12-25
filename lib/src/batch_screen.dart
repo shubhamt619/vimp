@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'logo_placer.dart';
 import 'look.dart';
 import 'media_preview.dart';
 import 'native/native.dart';
@@ -12,7 +13,8 @@ class BatchScreen extends StatefulWidget {
   const BatchScreen({
     required this.batch,
     required this.native,
-    required this.hasLogo,
+    required this.brand,
+    required this.onPlace,
     required this.onAddLogo,
     required this.onSaving,
     required this.onClose,
@@ -22,7 +24,8 @@ class BatchScreen extends StatefulWidget {
 
   final MediaBatch batch;
   final Native native;
-  final bool hasLogo;
+  final Brand brand;
+  final ValueChanged<LogoPlacement> onPlace;
   final VoidCallback onAddLogo;
 
   /// Told when saving starts and stops.
@@ -37,18 +40,18 @@ class BatchScreen extends StatefulWidget {
 class _BatchScreenState extends State<BatchScreen> {
   int _selected = 0;
 
-  /// The number of the video being saved, or null when nothing is.
+  /// The number of the video or photo being saved, or null when nothing is.
   int? _current;
   final _progress = _Progress();
 
-  /// The new videos in the gallery. The screen changes once there are some.
+  /// The new files in the gallery. The screen changes once there are some.
   List<MediaItem> _saved = const [];
   late String? _notice = widget.notice;
 
-  late final List<MediaItem> _videos = [
-    for (final item in widget.batch.items)
-      if (item.kind == MediaKind.video) item,
-  ];
+  /// Files without a preview, so there is no logo to move on them.
+  final _unreadable = <String>{};
+
+  List<MediaItem> get _items => widget.batch.items;
 
   @override
   void dispose() {
@@ -67,27 +70,28 @@ class _BatchScreenState extends State<BatchScreen> {
     String? problem;
     ExportFlutterApi.setUp(_progress);
     widget.onSaving(true);
-    for (final (index, video) in _videos.indexed) {
+    for (final (index, item) in _items.indexed) {
       _progress.value = 0;
       setState(() {
         _current = index;
         _notice = null;
       });
-      final result = await _export(video);
+      final result = await _export(item);
       // Leaving the screen stops the save.
       if (!mounted) return;
       if (result case ExportResult(outcome: ExportOutcome.saved, :final uri?)) {
-        saved.add(MediaItem(uri: uri, kind: MediaKind.video));
+        saved.add(MediaItem(uri: uri, kind: item.kind));
         continue;
       }
       problem = switch (result.outcome) {
         ExportOutcome.cancelled => null,
         ExportOutcome.noStoragePermission => strings.noStoragePermission,
         ExportOutcome.noSpace => strings.noSpace,
-        ExportOutcome.unsupportedVideo => strings.unsupportedVideo,
-        ExportOutcome.saved || ExportOutcome.failed => strings.saveFailed,
+        ExportOutcome.unsupported => strings.unsupported(item.kind.name),
+        ExportOutcome.saved ||
+        ExportOutcome.failed => strings.saveFailed(item.kind.name),
       };
-      // The next video would fail for the same reason.
+      // The next one would fail for the same reason.
       if (result.outcome
           case ExportOutcome.cancelled ||
               ExportOutcome.noStoragePermission ||
@@ -96,7 +100,7 @@ class _BatchScreenState extends State<BatchScreen> {
       }
     }
     widget.onSaving(false);
-    final missing = _videos.length - saved.length;
+    final missing = _items.length - saved.length;
     setState(() {
       _current = null;
       _saved = saved;
@@ -107,33 +111,31 @@ class _BatchScreenState extends State<BatchScreen> {
     });
   }
 
-  Future<ExportResult> _export(MediaItem video) async {
+  Future<ExportResult> _export(MediaItem item) async {
     try {
-      return await widget.native.export.exportVideo(
-        video.uri,
-        LogoPlacement.bottomRight,
-      );
+      return await widget.native.export.export(item, widget.brand.placement);
     } on PlatformException {
       return ExportResult(outcome: ExportOutcome.failed);
     }
   }
 
-  void _share() =>
-      widget.native.export.shareVideos([for (final item in _saved) item.uri]);
+  void _share() => widget.native.export.shareSaved(_saved);
 
   String _title(AppLocalizations strings) {
     if (_saved.isNotEmpty) return strings.saved(_saved.length);
-    final items = widget.batch.items;
-    if (_videos.length == items.length) return strings.yourVideos(items.length);
-    if (_videos.isEmpty) return strings.yourPhotos(items.length);
-    return strings.yourItems(items.length);
+    final kinds = {for (final item in _items) item.kind};
+    if (kinds.length > 1) return strings.yourItems(_items.length);
+    return switch (kinds.single) {
+      MediaKind.video => strings.yourVideos(_items.length),
+      MediaKind.photo => strings.yourPhotos(_items.length),
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
-    final items = _saved.isEmpty ? widget.batch.items : _saved;
+    final items = _saved.isEmpty ? _items : _saved;
     final item = items[_selected];
     return Scaffold(
       body: ScreenBody(
@@ -155,13 +157,23 @@ class _BatchScreenState extends State<BatchScreen> {
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: MediaPreview(
-                      key: ValueKey(item.uri),
-                      item: item,
-                      media: widget.native.media,
-                      maxSize: 1080,
-                      explainFailure: true,
-                    ),
+                    child: _saved.isEmpty
+                        ? LogoPlacer(
+                            key: ValueKey(item.uri),
+                            item: item,
+                            media: widget.native.media,
+                            brand: widget.brand,
+                            onPlace: _current == null ? widget.onPlace : null,
+                            onUnreadable: () =>
+                                setState(() => _unreadable.add(item.uri)),
+                          )
+                        : MediaPreview(
+                            key: ValueKey(item.uri),
+                            item: item,
+                            media: widget.native.media,
+                            maxSize: 1080,
+                            explainFailure: true,
+                          ),
                   ),
                 ],
               ),
@@ -218,7 +230,7 @@ class _BatchScreenState extends State<BatchScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                strings.saving(_videos.length, current + 1, percent),
+                strings.saving(_items.length, current + 1, percent),
                 style: text.bodyLarge,
               ),
               const SizedBox(height: 10),
@@ -238,26 +250,22 @@ class _BatchScreenState extends State<BatchScreen> {
         ),
       ];
     }
-    if (_videos.isEmpty) return [Text(strings.photosNotYet, style: quiet)];
-    if (!widget.hasLogo) {
+    if (widget.brand.logo == null) {
       return [
         FilledButton(onPressed: widget.onAddLogo, child: Text(strings.addLogo)),
       ];
     }
     return [
-      Text(
-        _videos.length < widget.batch.items.length
-            ? strings.onlyVideosSaved
-            : strings.logoGoesBottomRight,
-        style: quiet,
-      ),
-      const SizedBox(height: 14),
+      if (!_unreadable.contains(_items[_selected].uri)) ...[
+        Text(strings.moveLogo, style: quiet),
+        const SizedBox(height: 14),
+      ],
       FilledButton(onPressed: _save, child: Text(strings.save)),
     ];
   }
 }
 
-/// How much of the current video is done, from 0 to 100.
+/// How much of the current one is done, from 0 to 100.
 class _Progress extends ValueNotifier<int> implements ExportFlutterApi {
   _Progress() : super(0);
 
