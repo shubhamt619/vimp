@@ -33,6 +33,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    packaging {
+        // Only used by Kotlin reflection and coroutine debugging, which the app doesn't have.
+        resources.excludes += setOf("kotlin/**", "DebugProbesKt.bin")
+    }
 }
 
 kotlin {
