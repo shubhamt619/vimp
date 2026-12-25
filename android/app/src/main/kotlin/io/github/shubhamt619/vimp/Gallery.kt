@@ -22,7 +22,9 @@ import kotlinx.coroutines.withContext
 
 /** Saves finished videos and photos to an album called Vimp. */
 class Gallery(private val context: Context) {
-    val isFull get() = context.cacheDir.usableSpace < 50L * 1024 * 1024
+    /** Leaves a little for the phone itself. */
+    val freeBytes get() = context.cacheDir.usableSpace - 50L * 1024 * 1024
+    val isFull get() = freeBytes < 0
 
     /** Copies [file] to the gallery. If this fails or is cancelled, nothing is left behind. */
     suspend fun save(file: File, kind: MediaKind): Uri = withContext(Dispatchers.IO) {

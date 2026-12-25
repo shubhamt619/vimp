@@ -301,7 +301,7 @@
   "@shareNow": {
     "description": "Button that opens the Android share list."
   },
-  "someNotSaved": "{count, plural, =1{1 file wasn't saved.} other{{count} files weren't saved.}}",
+  "someNotSaved": "{count, plural, =1{1 file wasn't saved. Tap the one with a cross to see why.} other{{count} files weren't saved. Tap the ones with a cross to see why.}}",
   "@someNotSaved": {
     "description": "Shown when only some files were saved.",
     "placeholders": {
@@ -336,8 +336,60 @@
       }
     }
   },
-  "saveInterrupted": "Your last save was stopped, because you shared something new.",
-  "@saveInterrupted": {
-    "description": "Shown when a new share stops a save."
+  "stoppedEarly": "{count, plural, =1{Stopped before 1 file was saved.} other{Stopped before {count} files were saved.}}",
+  "@stoppedEarly": {
+    "description": "Shown with the finished files after the user cancels.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemNotSaved": "{item}, not saved",
+  "@itemNotSaved": {
+    "description": "Read aloud for a picture with a cross.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "missing": "That {kind, select, video{video} other{photo}} can't be found. It may have been deleted or moved. Share it to Vimp again.",
+  "@missing": {
+    "description": "The file is gone or no longer shared.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "mayLeave": "You can leave the app. Saving carries on.",
+  "@mayLeave": {
+    "description": "Shown under the progress bar."
+  },
+  "opensNext": "Vimp is still saving. What you just shared opens next.",
+  "@opensNext": {
+    "description": "Something was shared during a save."
+  },
+  "lastNotSaved": "Your last save didn't finish.",
+  "@lastNotSaved": {
+    "description": "Shown with what was shared during a save that didn't finish."
+  },
+  "longTitle": "This video is {minutes} minutes long",
+  "@longTitle": {
+    "description": "Title of the question before saving a long video.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "longHelp": "Saving it may take a while and use a lot of battery. You can leave the app while it works.",
+  "@longHelp": {
+    "description": "The question before saving a long video."
+  },
+  "saveAnyway": "Save anyway",
+  "@saveAnyway": {
+    "description": "Button that starts saving a long video."
   }
 }

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -185,31 +184,66 @@ class FakeScenes extends SceneHostApi {
 
 /// Each export waits until the test calls [finish].
 class FakeExport extends ExportHostApi {
-  final exported = <String>[];
+  /// What the phone says about the save that is running or finished.
+  SaveStatus? status;
+  SaveCheck check = SaveCheck(longestMs: 5000);
   final choices = <Choices>[];
   List<MediaItem>? shared;
   int cancels = 0;
-  Completer<ExportResult>? _running;
 
-  void finish(ExportOutcome outcome) => _running!.complete(
-    ExportResult(
-      outcome: outcome,
-      uri: outcome == ExportOutcome.saved ? 'content://gallery/new' : null,
-    ),
-  );
+  /// Reports progress on the current item, or its result and the next item.
+  Future<void> report(
+    WidgetTester tester, {
+    int percent = 0,
+    ExportOutcome? outcome,
+  }) async {
+    final before = status!;
+    final results = [
+      ...before.results,
+      if (outcome != null)
+        ExportResult(
+          outcome: outcome,
+          uri: outcome == ExportOutcome.saved
+              ? 'content://gallery/${before.results.length}'
+              : null,
+        ),
+    ];
+    status = SaveStatus(
+      items: before.items,
+      results: results,
+      percent: percent,
+      running:
+          results.length < before.items.length &&
+          outcome != ExportOutcome.cancelled &&
+          outcome != ExportOutcome.noSpace,
+    );
+    await _send(
+      tester,
+      'ExportFlutterApi.onSaveStatus',
+      ExportFlutterApi.pigeonChannelCodec.encodeMessage(<Object?>[status]),
+    );
+  }
+
+  Future<void> finish(WidgetTester tester, ExportOutcome outcome) =>
+      report(tester, outcome: outcome);
 
   @override
-  Future<ExportResult> export(MediaItem item, Choices choices) {
-    exported.add(item.uri);
+  Future<SaveCheck> checkSave(List<MediaItem> items) async => check;
+
+  @override
+  Future<void> startSave(List<MediaItem> items, Choices choices) async {
     this.choices.add(choices);
-    return (_running = Completer()).future;
+    status = SaveStatus(items: items, results: [], percent: 0, running: true);
   }
 
   @override
-  Future<void> cancelExport() async {
-    cancels++;
-    finish(ExportOutcome.cancelled);
-  }
+  Future<SaveStatus?> saveStatus() async => status;
+
+  @override
+  Future<void> cancelSave() async => cancels++;
+
+  @override
+  Future<void> clearSave() async => status = null;
 
   @override
   Future<void> shareSaved(List<MediaItem> items) async => shared = items;
@@ -263,11 +297,11 @@ Future<void> shareWhileOpen(WidgetTester tester, MediaBatch batch) => _send(
   ShareFlutterApi.pigeonChannelCodec.encodeMessage(<Object?>[batch]),
 );
 
-Future<void> reportProgress(WidgetTester tester, int percent) => _send(
-  tester,
-  'ExportFlutterApi.onProgress',
-  ExportFlutterApi.pigeonChannelCodec.encodeMessage(<Object?>[percent]),
-);
+/// Taps save, and waits for the first progress.
+Future<void> startSaving(WidgetTester tester, FakeExport export) async {
+  await tapText(tester, 'Save & share');
+  await export.report(tester);
+}
 
 Future<void> _send(WidgetTester tester, String method, ByteData? data) async {
   await tester.binding.defaultBinaryMessenger.handlePlatformMessage(

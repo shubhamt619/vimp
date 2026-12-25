@@ -10,6 +10,7 @@ import androidx.media3.common.MediaItem as Media3Item
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.EditedMediaItem
@@ -28,17 +29,12 @@ class VideoExporter(
     private val scenes: BrandScenes,
     private val gallery: Gallery,
 ) {
-    private val folder = File(context.cacheDir, "export")
+    private val folder = Saves.folder(context)
 
     suspend fun export(uri: Uri, choices: Choices, onProgress: (Int) -> Unit): ExportResult {
         val file = File(folder, "video.mp4")
         return try {
-            val plan = withContext(Dispatchers.IO) {
-                folder.deleteRecursively()
-                folder.mkdirs()
-                planFor(uri, choices)
-            }
-            VideoMaker(context).make(plan.parts, plan.hasSound, file, onProgress = onProgress)
+            make(uri, choices, file, onProgress)
             ExportResult(ExportOutcome.SAVED, gallery.save(file, MediaKind.VIDEO).toString())
         } catch (error: UnreadableVideo) {
             Log.w(TAG, "Video can't be read", error)
@@ -54,12 +50,31 @@ class VideoExporter(
         }
     }
 
-    private class Plan(val parts: List<EditedMediaItem>, val hasSound: Boolean)
+    /** Some phones refuse large videos, or fail part way, so this tries again with a smaller one. */
+    private suspend fun make(uri: Uri, choices: Choices, file: File, onProgress: (Int) -> Unit) {
+        for (size in SIZES) {
+            val plan = withContext(Dispatchers.IO) {
+                folder.deleteRecursively()
+                folder.mkdirs()
+                planFor(uri, choices, size)
+            }
+            try {
+                VideoMaker(context).make(plan.parts, plan.hasSound, file, onProgress = onProgress)
+                return
+            } catch (error: ExportException) {
+                if (error.errorCode !in ENCODER || size == SIZES.last()) throw error
+                Log.w(TAG, "The phone can't make this at $size", error)
+            }
+        }
+    }
 
-    private fun planFor(uri: Uri, choices: Choices): Plan = readVideo(context, uri) { video ->
+    /** [parts] makes new ones each time, because the fades remember where they started. */
+    private class Plan(val hasSound: Boolean, val parts: () -> List<EditedMediaItem>)
+
+    private fun planFor(uri: Uri, choices: Choices, shortSide: Int): Plan = readVideo(context, uri) { video ->
         val info = VideoInfo.of(video)
         // Every part has to be the same size. Scenes are cropped to fill it.
-        val (width, height) = info.sizeWithin(SHORT_SIDE)
+        val (width, height) = info.sizeWithin(shortSide)
         val fill = Presentation.createForWidthAndHeight(
             width,
             height,
@@ -67,20 +82,24 @@ class VideoExporter(
         )
         val intro = if (choices.intro) scenes.stored(SceneSlot.INTRO) else null
         val outro = if (choices.outro) scenes.stored(SceneSlot.OUTRO) else null
-        val main = part(
-            uri,
-            pictures = buildList {
-                add(fill)
-                if (choices.logo) {
-                    val logo = logoFor(video, choices.placement)
-                    add(OverlayEffect(listOf(LogoOverlay(logo, choices.placement))))
-                }
-            },
-        )
-        Plan(
-            parts = listOfNotNull(intro?.let { part(it, fill) }, main, outro?.let { part(it, fill) }),
-            hasSound = info.hasSound || intro?.info?.hasSound == true || outro?.info?.hasSound == true,
-        )
+        val logo = if (choices.logo) logoFor(video, choices.placement) else null
+        fun pictures() = buildList<Effect> {
+            // Slow motion has up to 240 pictures a second. More than 60 only makes it slow to save.
+            if ((info.framesPerSecond ?: 0f) > MOST_FRAMES + 2) {
+                add(FrameDropEffect.createDefaultFrameDropEffect(MOST_FRAMES))
+            }
+            add(fill)
+            if (logo != null) {
+                add(OverlayEffect(listOf(LogoOverlay(logo, choices.placement))))
+            }
+        }
+        Plan(info.hasSound || intro?.info?.hasSound == true || outro?.info?.hasSound == true) {
+            listOfNotNull(
+                intro?.let { part(it, fill) },
+                part(uri, pictures()),
+                outro?.let { part(it, fill) },
+            )
+        }
     }
 
     private fun part(scene: StoredScene, fill: Presentation): EditedMediaItem {
@@ -111,11 +130,20 @@ class VideoExporter(
         else -> ExportOutcome.FAILED
     }
 
-    private companion object {
-        const val TAG = "Vimp"
+    companion object {
         const val SHORT_SIDE = 1080
+        const val MOST_FRAMES = 60f
 
-        val UNSUPPORTED = setOf(
+        private const val TAG = "Vimp"
+        private val SIZES = listOf(SHORT_SIDE, 720, 480)
+
+        private val ENCODER = setOf(
+            ExportException.ERROR_CODE_ENCODER_INIT_FAILED,
+            ExportException.ERROR_CODE_ENCODING_FAILED,
+            ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED,
+        )
+
+        private val UNSUPPORTED = setOf(
             ExportException.ERROR_CODE_IO_UNSPECIFIED,
             ExportException.ERROR_CODE_IO_FILE_NOT_FOUND,
             ExportException.ERROR_CODE_IO_NO_PERMISSION,

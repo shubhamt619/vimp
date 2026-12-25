@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words in notifications. The words on the screens are in lib/l10n/app_en.arb. -->
+<resources>
+    <string name="channel_saving">Saving</string>
+    <string name="channel_finished">Finished</string>
+    <string name="saving_one">Making your copy</string>
+    <string name="saving_many">Making copy %1$d of %2$d</string>
+    <string name="cancel">Cancel</string>
+    <string name="saved">Saved to your gallery</string>
+    <string name="partly_saved">%1$d of %2$d saved to your gallery</string>
+    <string name="not_saved">Nothing was saved</string>
+    <string name="tap_to_share">Tap to share</string>
+    <string name="tap_to_see">Tap to share, or to see what went wrong</string>
+    <string name="tap_to_see_why">Tap to see why</string>
+</resources>
