@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'home.dart';
 import 'look.dart';
-import 'native/native_api.g.dart';
+import 'native/native.dart';
 
 class VimpApp extends StatelessWidget {
-  const VimpApp({required this.media, super.key});
+  const VimpApp({required this.native, super.key});
 
-  final MediaHostApi media;
+  final Native native;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +21,7 @@ class VimpApp extends StatelessWidget {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       theme: vimpTheme(),
-      home: Home(media: media),
+      home: Home(native: native),
     );
   }
 }

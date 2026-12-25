@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_localizations.dart';
+
 /// The app's colours. [signal] marks the thing to tap next, and nothing else.
 abstract final class Look {
   static const ink = Color(0xFF17181A);
@@ -46,6 +48,12 @@ ThemeData vimpTheme() {
       fontWeight: FontWeight.w700,
     ),
   );
+  const buttonSize = Size.fromHeight(60);
+  const buttonPadding = EdgeInsets.symmetric(horizontal: 20, vertical: 14);
+  const buttonShape = RoundedRectangleBorder(borderRadius: Look.corner);
+  final buttonText = text.labelLarge?.copyWith(
+    fontFamily: 'Barlow Semi Condensed',
+  );
   return ThemeData(
     colorScheme: const ColorScheme.light(
       primary: Look.signal,
@@ -59,11 +67,32 @@ ThemeData vimpTheme() {
     textTheme: text.apply(bodyColor: Look.ink, displayColor: Look.ink),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(60),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        shape: const RoundedRectangleBorder(borderRadius: Look.corner),
-        textStyle: text.labelLarge?.copyWith(
+        minimumSize: buttonSize,
+        padding: buttonPadding,
+        shape: buttonShape,
+        textStyle: buttonText,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Look.ink,
+        side: const BorderSide(color: Look.ink, width: 2),
+        minimumSize: buttonSize,
+        padding: buttonPadding,
+        shape: buttonShape,
+        textStyle: buttonText,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: Look.ink,
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: buttonShape,
+        textStyle: text.bodyMedium?.copyWith(
           fontFamily: 'Barlow Semi Condensed',
+          fontWeight: FontWeight.w700,
+          decoration: TextDecoration.underline,
         ),
       ),
     ),
@@ -86,6 +115,37 @@ class ScreenBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: children,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The bar at the top of a screen, with a button to leave it.
+class ScreenTitle extends StatelessWidget {
+  const ScreenTitle({required this.title, required this.onClose, super.key});
+
+  final String title;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, Look.edge, 8),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: onClose,
+            tooltip: AppLocalizations.of(context).close,
+            icon: const Icon(Icons.close, size: 28),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
           ),
         ],

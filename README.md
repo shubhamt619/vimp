@@ -12,7 +12,7 @@ Everything happens on the phone. There is no account, no server and no upload.
 
 ### Set up your brand once
 
-Add your logo and, if you want, choose an intro and an outro. They are stored on your phone and you can change them at any time.
+Add your logo and, if you want, choose an intro and an outro. They are stored on your phone and you can change them at any time. If your logo is hard to see on light videos, add a darker one and Vimp picks the right one for each video.
 
 ![Add a logo, choose a 2 to 4 second scene, then tap Done.](docs/journeys/set-up-your-brand.svg)
 

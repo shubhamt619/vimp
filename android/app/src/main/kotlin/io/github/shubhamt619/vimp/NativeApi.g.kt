@@ -212,6 +212,71 @@ enum class MediaKind(val raw: Int) {
   }
 }
 
+enum class LogoSlot(val raw: Int) {
+  MAIN(0),
+  LIGHT_VIDEOS(1);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): LogoSlot? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
+/** Why a file can't be used as a logo. */
+enum class LogoProblem(val raw: Int) {
+  NOT_PNG(0),
+  FILE_TOO_BIG(1),
+  TOO_SMALL(2),
+  TOO_LARGE(3),
+  SOLID_BACKGROUND(4),
+  MOSTLY_EMPTY(5),
+  UNREADABLE(6);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): LogoProblem? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
+enum class LogoPlacement(val raw: Int) {
+  TOP_LEFT(0),
+  TOP_RIGHT(1),
+  BOTTOM_LEFT(2),
+  BOTTOM_CENTRE(3),
+  BOTTOM_RIGHT(4);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): LogoPlacement? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
+enum class ExportOutcome(val raw: Int) {
+  SAVED(0),
+  CANCELLED(1),
+  NO_STORAGE_PERMISSION(2),
+  NO_SPACE(3),
+  UNSUPPORTED_VIDEO(4),
+  FAILED(5);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): ExportOutcome? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
 /** Generated class from Pigeon that represents data sent in messages. */
 data class MediaItem (
   val uri: String,
@@ -298,6 +363,139 @@ data class MediaBatch (
     return "MediaBatch(items=$items, skipped=$skipped)"
   }
 }
+
+/**
+ * The user's logos, as PNG pictures to show on screen. They are null until added.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class Brand (
+  val logo: ByteArray? = null,
+  /** Used where a video is light. Without it, [logo] is used everywhere. */
+  val lightVideoLogo: ByteArray? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): Brand {
+      val logo = pigeonVar_list[0] as ByteArray?
+      val lightVideoLogo = pigeonVar_list[1] as ByteArray?
+      return Brand(logo, lightVideoLogo)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      logo,
+      lightVideoLogo,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as Brand
+    return NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.lightVideoLogo, other.lightVideoLogo)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.logo)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.lightVideoLogo)
+    return result
+  }
+  override fun toString(): String {
+    return "Brand(logo=${logo?.contentToString()}, lightVideoLogo=${lightVideoLogo?.contentToString()})"
+  }
+}
+
+/**
+ * The brand after picking a logo. If there is a [problem], nothing changed.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class LogoPick (
+  val brand: Brand,
+  val problem: LogoProblem? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): LogoPick {
+      val brand = pigeonVar_list[0] as Brand
+      val problem = pigeonVar_list[1] as LogoProblem?
+      return LogoPick(brand, problem)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      brand,
+      problem,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as LogoPick
+    return NativeApiPigeonUtils.deepEquals(this.brand, other.brand) && NativeApiPigeonUtils.deepEquals(this.problem, other.problem)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.brand)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.problem)
+    return result
+  }
+  override fun toString(): String {
+    return "LogoPick(brand=$brand, problem=$problem)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class ExportResult (
+  val outcome: ExportOutcome,
+  /** The new video in the gallery, when [outcome] is saved. */
+  val uri: String? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): ExportResult {
+      val outcome = pigeonVar_list[0] as ExportOutcome
+      val uri = pigeonVar_list[1] as String?
+      return ExportResult(outcome, uri)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      outcome,
+      uri,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as ExportResult
+    return NativeApiPigeonUtils.deepEquals(this.outcome, other.outcome) && NativeApiPigeonUtils.deepEquals(this.uri, other.uri)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.outcome)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.uri)
+    return result
+  }
+  override fun toString(): String {
+    return "ExportResult(outcome=$outcome, uri=$uri)"
+  }
+}
 private open class NativeApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -307,13 +505,48 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
         }
       }
       130.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          LogoSlot.ofRaw(it.toInt())
+        }
+      }
+      131.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          LogoProblem.ofRaw(it.toInt())
+        }
+      }
+      132.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          LogoPlacement.ofRaw(it.toInt())
+        }
+      }
+      133.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          ExportOutcome.ofRaw(it.toInt())
+        }
+      }
+      134.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           MediaItem.fromList(it)
         }
       }
-      131.toByte() -> {
+      135.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           MediaBatch.fromList(it)
+        }
+      }
+      136.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          Brand.fromList(it)
+        }
+      }
+      137.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          LogoPick.fromList(it)
+        }
+      }
+      138.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          ExportResult.fromList(it)
         }
       }
       else -> super.readValueOfType(type, buffer)
@@ -325,12 +558,40 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
         stream.write(129)
         writeValue(stream, value.raw.toLong())
       }
-      is MediaItem -> {
+      is LogoSlot -> {
         stream.write(130)
+        writeValue(stream, value.raw.toLong())
+      }
+      is LogoProblem -> {
+        stream.write(131)
+        writeValue(stream, value.raw.toLong())
+      }
+      is LogoPlacement -> {
+        stream.write(132)
+        writeValue(stream, value.raw.toLong())
+      }
+      is ExportOutcome -> {
+        stream.write(133)
+        writeValue(stream, value.raw.toLong())
+      }
+      is MediaItem -> {
+        stream.write(134)
         writeValue(stream, value.toList())
       }
       is MediaBatch -> {
-        stream.write(131)
+        stream.write(135)
+        writeValue(stream, value.toList())
+      }
+      is Brand -> {
+        stream.write(136)
+        writeValue(stream, value.toList())
+      }
+      is LogoPick -> {
+        stream.write(137)
+        writeValue(stream, value.toList())
+      }
+      is ExportResult -> {
+        stream.write(138)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -412,6 +673,186 @@ interface MediaHostApi {
         } else {
           channel.setMessageHandler(null)
         }
+      }
+    }
+  }
+}
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+interface BrandHostApi {
+  suspend fun loadBrand(): Brand
+  /**
+   * Lets the user pick a logo, checks it and stores it. Returns null if the
+   * user goes back.
+   */
+  suspend fun pickLogo(slot: LogoSlot): LogoPick?
+  suspend fun removeLogo(slot: LogoSlot): Brand
+
+  companion object {
+    /** The codec used by BrandHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeApiPigeonCodec()
+    }
+    /** Sets up an instance of `BrandHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: BrandHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.BrandHostApi.loadBrand$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.loadBrand())
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.BrandHostApi.pickLogo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val slotArg = args[0] as LogoSlot
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.pickLogo(slotArg))
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.BrandHostApi.removeLogo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val slotArg = args[0] as LogoSlot
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.removeLogo(slotArg))
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+interface ExportHostApi {
+  /** Saves a copy of the video with the logo on it to the gallery. */
+  suspend fun exportVideo(uri: String, placement: LogoPlacement): ExportResult
+  /** Stops the export that is running, if any, and removes its files. */
+  fun cancelExport()
+  /** Opens the Android share list for saved videos. */
+  fun shareVideos(uris: List<String>)
+
+  companion object {
+    /** The codec used by ExportHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeApiPigeonCodec()
+    }
+    /** Sets up an instance of `ExportHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: ExportHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.exportVideo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val uriArg = args[0] as String
+            val placementArg = args[1] as LogoPlacement
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.exportVideo(uriArg, placementArg))
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.cancelExport$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.cancelExport()
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.shareVideos$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val urisArg = args[0] as List<String>
+            val wrapped: List<Any?> = try {
+              api.shareVideos(urisArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated class from Pigeon that represents Flutter messages that can be called from Kotlin. */
+class ExportFlutterApi(private val binaryMessenger: BinaryMessenger, private val messageChannelSuffix: String = "") {
+  companion object {
+    /** The codec used by ExportFlutterApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeApiPigeonCodec()
+    }
+  }
+  suspend fun onProgress(percentArg: Long)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.vimp.ExportFlutterApi.onProgress$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(percentArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(NativeApiPigeonUtils.createConnectionError(channelName))
+        } 
       }
     }
   }
