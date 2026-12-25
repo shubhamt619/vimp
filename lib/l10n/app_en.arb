@@ -100,11 +100,11 @@
   "@lightLogo": {
     "description": "Heading for the logo used on light videos."
   },
-  "lightLogoSame": "Vimp uses the same logo here. If it is hard to see, add a darker one.",
+  "lightLogoSame": "Same logo. Add a darker one if it's hard to see.",
   "@lightLogoSame": {
     "description": "Shown when there is no logo for light videos."
   },
-  "lightLogoOwn": "Vimp uses this logo where a video is light.",
+  "lightLogoOwn": "Used where a video or photo is light.",
   "@lightLogoOwn": {
     "description": "Shown when there is a logo for light videos."
   },
@@ -156,9 +156,101 @@
   "@logoUnreadable": {
     "description": "Logo refused."
   },
-  "logoFailed": "Your logo wasn't saved. Try again.",
+  "logoFailed": "That wasn't saved. Try again.",
   "@logoFailed": {
-    "description": "Storing or removing a logo went wrong."
+    "description": "Storing or removing a logo or scene went wrong."
+  },
+  "intro": "Intro",
+  "@intro": {
+    "description": "Heading and switch for the scene before the video."
+  },
+  "outro": "Outro",
+  "@outro": {
+    "description": "Heading and switch for the scene after the video."
+  },
+  "addIntro": "Add an intro",
+  "@addIntro": {
+    "description": "Button that picks a video for the intro."
+  },
+  "addOutro": "Add an outro",
+  "@addOutro": {
+    "description": "Button that picks a video for the outro."
+  },
+  "sceneOptional": "Optional, 2 to 4 seconds",
+  "@sceneOptional": {
+    "description": "Shown until an intro or outro is added."
+  },
+  "seconds": "{count, plural, =1{1 second} other{{count} seconds}}",
+  "@seconds": {
+    "description": "The length of a scene, or where it starts.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sceneNotMp4": "That video isn't an MP4 or MOV file. Choose another one.",
+  "@sceneNotMp4": {
+    "description": "Scene refused."
+  },
+  "sceneTooSmall": "That video would look blurred. Choose one that is 720p or better.",
+  "@sceneTooSmall": {
+    "description": "Scene refused."
+  },
+  "sceneTooShort": "That video is too short. Choose one of at least 2 seconds.",
+  "@sceneTooShort": {
+    "description": "Scene refused."
+  },
+  "sceneUnreadable": "Your phone can't open that video. Choose another one.",
+  "@sceneUnreadable": {
+    "description": "Scene refused."
+  },
+  "chooseScene": "{slot, select, intro{Choose your intro} other{Choose your outro}}",
+  "@chooseScene": {
+    "description": "Title of the screen for choosing part of a video.",
+    "placeholders": {
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "dragScene": "Drag the pictures to choose the part you like.",
+  "@dragScene": {
+    "description": "Shown under the strip of pictures."
+  },
+  "sceneStart": "Start of the scene",
+  "@sceneStart": {
+    "description": "Read aloud for the strip of pictures."
+  },
+  "useScene": "Use these {count} seconds",
+  "@useScene": {
+    "description": "Button that stores the chosen part.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "savingScene": "Saving…",
+  "@savingScene": {
+    "description": "Shown on the button while the scene is stored."
+  },
+  "sceneFailed": "That part wasn't saved. Try again.",
+  "@sceneFailed": {
+    "description": "Storing a scene went wrong."
+  },
+  "everythingOff": "Everything is off, so there is nothing to add.",
+  "@everythingOff": {
+    "description": "Shown when the save button is disabled."
+  },
+  "order": "{scenes, select, both{Order: intro, your video, outro} intro{Order: intro, your video} outro{Order: your video, outro} other{Your video only}}",
+  "@order": {
+    "description": "Read aloud for the strip that shows the order.",
+    "placeholders": {
+      "scenes": {
+        "type": "String"
+      }
+    }
   },
   "moveLogo": "Tap a dotted box to move your logo.",
   "@moveLogo": {
@@ -177,7 +269,7 @@
   "@save": {
     "description": "Button that makes the new videos and photos."
   },
-  "saving": "{total, plural, =1{Adding your logo: {percent}%} other{{number} of {total}: {percent}%}}",
+  "saving": "{total, plural, =1{Making your copy: {percent}%} other{{number} of {total}: {percent}%}}",
   "@saving": {
     "description": "Shown while saving.",
     "placeholders": {

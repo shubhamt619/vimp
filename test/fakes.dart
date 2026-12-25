@@ -68,46 +68,125 @@ class FakeMedia extends MediaHostApi {
 }
 
 class FakeBrand extends BrandHostApi {
-  FakeBrand({bool hasLogo = true, this.placement = LogoPlacement.bottomRight})
-    : _logos = {if (hasLogo) LogoSlot.main: onePixel};
+  FakeBrand({
+    bool hasLogo = true,
+    bool hasScenes = false,
+    LogoPlacement placement = LogoPlacement.bottomRight,
+  }) : choices = Choices(
+         placement: placement,
+         logo: true,
+         intro: true,
+         outro: true,
+       ),
+       scenes = {
+         if (hasScenes)
+           for (final slot in SceneSlot.values) slot: 3000,
+       },
+       _logos = {if (hasLogo) LogoSlot.main: onePixel};
 
   final Map<LogoSlot, Uint8List> _logos;
 
-  LogoPlacement placement;
+  /// The length of each scene, in milliseconds.
+  final Map<SceneSlot, int> scenes;
+
+  Choices choices;
 
   /// What is wrong with the next logo picked.
   LogoProblem? problem;
 
-  Brand get _brand => Brand(
+  Scene? _scene(SceneSlot slot) => switch (scenes[slot]) {
+    null => null,
+    final length => Scene(picture: onePixel, durationMs: length),
+  };
+
+  Brand get brand => Brand(
     logo: _logos[LogoSlot.main],
     lightVideoLogo: _logos[LogoSlot.lightVideos],
-    placement: placement,
+    intro: _scene(SceneSlot.intro),
+    outro: _scene(SceneSlot.outro),
+    choices: choices,
   );
 
   @override
-  Future<Brand> loadBrand() async => _brand;
+  Future<Brand> loadBrand() async => brand;
 
   @override
   Future<LogoPick?> pickLogo(LogoSlot slot) async {
     if (problem == null) _logos[slot] = onePixel;
-    return LogoPick(brand: _brand, problem: problem);
+    return LogoPick(brand: brand, problem: problem);
   }
 
   @override
   Future<Brand> removeLogo(LogoSlot slot) async {
     _logos.remove(slot);
-    return _brand;
+    return brand;
   }
 
   @override
-  Future<void> setPlacement(LogoPlacement placement) async =>
-      this.placement = placement;
+  Future<void> setChoices(Choices choices) async => this.choices = choices;
+}
+
+class FakeScenes extends SceneHostApi {
+  FakeScenes(this._brand, {this.durationMs = 10000, this.problem});
+
+  final FakeBrand _brand;
+  final int durationMs;
+  SceneProblem? problem;
+  final played = <(int, int)>[];
+  final saved = <(SceneSlot, int, int)>[];
+  bool open = false;
+
+  @override
+  Future<ScenePick?> pickScene() async => problem == null
+      ? ScenePick(
+          source: SceneSource(
+            uri: 'content://media/scene',
+            durationMs: durationMs,
+            width: 1080,
+            height: 1920,
+          ),
+        )
+      : ScenePick(problem: problem);
+
+  @override
+  Future<Uint8List?> loadFrame(String uri, int timeMs) async => onePixel;
+
+  @override
+  Future<int> openPlayer(String uri) async {
+    open = true;
+    return 1;
+  }
+
+  @override
+  Future<void> playPart(int startMs, int lengthMs) async =>
+      played.add((startMs, lengthMs));
+
+  @override
+  Future<void> closePlayer() async => open = false;
+
+  @override
+  Future<Brand> saveScene(
+    SceneSlot slot,
+    String uri,
+    int startMs,
+    int lengthMs,
+  ) async {
+    saved.add((slot, startMs, lengthMs));
+    _brand.scenes[slot] = lengthMs;
+    return _brand.brand;
+  }
+
+  @override
+  Future<Brand> removeScene(SceneSlot slot) async {
+    _brand.scenes.remove(slot);
+    return _brand.brand;
+  }
 }
 
 /// Each export waits until the test calls [finish].
 class FakeExport extends ExportHostApi {
   final exported = <String>[];
-  final placements = <LogoPlacement>[];
+  final choices = <Choices>[];
   List<MediaItem>? shared;
   int cancels = 0;
   Completer<ExportResult>? _running;
@@ -120,9 +199,9 @@ class FakeExport extends ExportHostApi {
   );
 
   @override
-  Future<ExportResult> export(MediaItem item, LogoPlacement placement) {
+  Future<ExportResult> export(MediaItem item, Choices choices) {
     exported.add(item.uri);
-    placements.add(placement);
+    this.choices.add(choices);
     return (_running = Completer()).future;
   }
 
@@ -148,13 +227,16 @@ Future<void> open(
   WidgetTester tester,
   FakeMedia media, {
   FakeBrand? brand,
+  FakeScenes? scenes,
   FakeExport? export,
 }) async {
+  final fakeBrand = brand ?? FakeBrand();
   await tester.pumpWidget(
     VimpApp(
       native: Native(
         media: media,
-        brand: brand ?? FakeBrand(),
+        brand: fakeBrand,
+        scenes: scenes ?? FakeScenes(fakeBrand),
         export: export ?? FakeExport(),
       ),
     ),
@@ -162,10 +244,15 @@ Future<void> open(
   await tester.pumpAndSettle();
 }
 
-Future<void> tapText(WidgetTester tester, String text) async {
-  await tester.ensureVisible(find.text(text));
+Future<void> tapText(
+  WidgetTester tester,
+  String text, {
+  bool last = false,
+}) async {
+  final found = last ? find.text(text).last : find.text(text);
+  await tester.ensureVisible(found);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(text));
+  await tester.tap(found);
   await tester.pumpAndSettle();
 }
 

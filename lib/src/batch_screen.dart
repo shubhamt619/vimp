@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'brand_switches.dart';
 import 'logo_placer.dart';
 import 'look.dart';
 import 'media_preview.dart';
@@ -14,8 +15,8 @@ class BatchScreen extends StatefulWidget {
     required this.batch,
     required this.native,
     required this.brand,
-    required this.onPlace,
-    required this.onAddLogo,
+    required this.onChoose,
+    required this.onEditBrand,
     required this.onSaving,
     required this.onClose,
     this.notice,
@@ -25,8 +26,8 @@ class BatchScreen extends StatefulWidget {
   final MediaBatch batch;
   final Native native;
   final Brand brand;
-  final ValueChanged<LogoPlacement> onPlace;
-  final VoidCallback onAddLogo;
+  final ValueChanged<Choices> onChoose;
+  final VoidCallback onEditBrand;
 
   /// Told when saving starts and stops.
   final ValueChanged<bool> onSaving;
@@ -113,7 +114,7 @@ class _BatchScreenState extends State<BatchScreen> {
 
   Future<ExportResult> _export(MediaItem item) async {
     try {
-      return await widget.native.export.export(item, widget.brand.placement);
+      return await widget.native.export.export(item, widget.brand.choices);
     } on PlatformException {
       return ExportResult(outcome: ExportOutcome.failed);
     }
@@ -163,7 +164,13 @@ class _BatchScreenState extends State<BatchScreen> {
                             item: item,
                             media: widget.native.media,
                             brand: widget.brand,
-                            onPlace: _current == null ? widget.onPlace : null,
+                            onPlace: _current == null
+                                ? (place) => widget.onChoose(
+                                    widget.brand.choices.copyWith(
+                                      placement: place,
+                                    ),
+                                  )
+                                : null,
                             onUnreadable: () =>
                                 setState(() => _unreadable.add(item.uri)),
                           )
@@ -252,15 +259,45 @@ class _BatchScreenState extends State<BatchScreen> {
     }
     if (widget.brand.logo == null) {
       return [
-        FilledButton(onPressed: widget.onAddLogo, child: Text(strings.addLogo)),
+        FilledButton(
+          onPressed: widget.onEditBrand,
+          child: Text(strings.addLogo),
+        ),
       ];
     }
+    final brand = widget.brand;
+    final item = _items[_selected];
+    final photo = item.kind == MediaKind.photo;
+    final hasVideo = _items.any((item) => item.kind == MediaKind.video);
+    final hasPhoto = _items.any((item) => item.kind == MediaKind.photo);
+    // Photos always get the logo, so there is something to do for them.
+    final canSave = hasPhoto || brand.changesVideos;
+    final hint = !canSave
+        ? strings.everythingOff
+        : (brand.choices.logo || photo) && !_unreadable.contains(item.uri)
+        ? strings.moveLogo
+        : null;
     return [
-      if (!_unreadable.contains(_items[_selected].uri)) ...[
-        Text(strings.moveLogo, style: quiet),
+      if (hint != null) ...[
+        Text(hint, style: quiet),
         const SizedBox(height: 14),
       ],
-      FilledButton(onPressed: _save, child: Text(strings.save)),
+      if (hasVideo) ...[
+        if (_items.length == 1) ...[
+          OrderStrip(brand: brand, item: item, media: widget.native.media),
+          const SizedBox(height: 10),
+        ],
+        BrandSwitches(
+          brand: brand,
+          onChoose: widget.onChoose,
+          onSetUp: widget.onEditBrand,
+        ),
+        const SizedBox(height: 14),
+      ],
+      FilledButton(
+        onPressed: canSave ? _save : null,
+        child: Text(strings.save),
+      ),
     ];
   }
 }

@@ -7,54 +7,40 @@ import android.net.Uri
 import android.util.Log
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem as Media3Item
-import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
-import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult as Media3Result
-import androidx.media3.transformer.ProgressHolder
-import androidx.media3.transformer.Transformer
 import java.io.File
 import java.io.IOException
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-/** Makes a copy of a video with the logo on it. Call it from the main thread. */
+/** Makes a copy of a video with the logo, intro and outro. Call it from the main thread. */
 @androidx.annotation.OptIn(UnstableApi::class)
 class VideoExporter(
     private val context: Context,
     private val logos: BrandLogos,
+    private val scenes: BrandScenes,
     private val gallery: Gallery,
 ) {
     private val folder = File(context.cacheDir, "export")
 
-    suspend fun export(
-        uri: Uri,
-        placement: LogoPlacement,
-        onProgress: (Int) -> Unit,
-    ): ExportResult {
+    suspend fun export(uri: Uri, choices: Choices, onProgress: (Int) -> Unit): ExportResult {
         val file = File(folder, "video.mp4")
         return try {
-            val effects = withContext(Dispatchers.IO) {
+            val plan = withContext(Dispatchers.IO) {
                 folder.deleteRecursively()
                 folder.mkdirs()
-                effectsFor(uri, placement)
+                planFor(uri, choices)
             }
-            transform(uri, effects, file, onProgress)
+            VideoMaker(context).make(plan.parts, plan.hasSound, file, onProgress = onProgress)
             ExportResult(ExportOutcome.SAVED, gallery.save(file, MediaKind.VIDEO).toString())
-        } catch (error: UnsupportedVideo) {
+        } catch (error: UnreadableVideo) {
             Log.w(TAG, "Video can't be read", error)
             ExportResult(ExportOutcome.UNSUPPORTED)
         } catch (error: ExportException) {
@@ -68,79 +54,55 @@ class VideoExporter(
         }
     }
 
-    private fun effectsFor(uri: Uri, placement: LogoPlacement): List<Effect> {
-        val retriever = MediaMetadataRetriever()
-        try {
-            retriever.setDataSource(context, uri)
-            val width = retriever.number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
-            val height = retriever.number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
-            val logo = logoFor(retriever, placement)
-            return buildList {
-                if (min(width, height) > SHORT_SIDE) add(Presentation.createForShortSide(SHORT_SIDE))
-                add(OverlayEffect(listOf(LogoOverlay(logo, placement))))
-            }
-        } catch (error: RuntimeException) {
-            // MediaMetadataRetriever reports damaged and unreadable files this way.
-            throw UnsupportedVideo(error)
-        } finally {
-            retriever.release()
-        }
-    }
+    private class Plan(val parts: List<EditedMediaItem>, val hasSound: Boolean)
 
-    private fun logoFor(retriever: MediaMetadataRetriever, placement: LogoPlacement): Bitmap {
-        val pair = logos.pair() ?: throw IOException("No logo")
-        val frame = retriever.getFrameAtTime(0) ?: return pair.main
-        return pair.on(frame, placement).bitmap
-    }
-
-    private suspend fun transform(
-        uri: Uri,
-        effects: List<Effect>,
-        file: File,
-        onProgress: (Int) -> Unit,
-    ) = coroutineScope {
-        val transformer = Transformer.Builder(context)
-            .setVideoMimeType(MimeTypes.VIDEO_H264)
-            .setAudioMimeType(MimeTypes.AUDIO_AAC)
-            .setPortraitEncodingEnabled(true)
-            .build()
-        val item = EditedMediaItem.Builder(Media3Item.fromUri(uri))
-            .setEffects(Effects(emptyList(), effects))
-            .build()
-        val composition = Composition.Builder(EditedMediaItemSequence.Builder(item).build())
-            .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
-            .build()
-
-        val progress = launch {
-            val holder = ProgressHolder()
-            while (true) {
-                if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-                    onProgress(holder.progress)
+    private fun planFor(uri: Uri, choices: Choices): Plan = readVideo(context, uri) { video ->
+        val info = VideoInfo.of(video)
+        // Every part has to be the same size. Scenes are cropped to fill it.
+        val (width, height) = info.sizeWithin(SHORT_SIDE)
+        val fill = Presentation.createForWidthAndHeight(
+            width,
+            height,
+            Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
+        )
+        val intro = if (choices.intro) scenes.stored(SceneSlot.INTRO) else null
+        val outro = if (choices.outro) scenes.stored(SceneSlot.OUTRO) else null
+        val main = part(
+            uri,
+            pictures = buildList {
+                add(fill)
+                if (choices.logo) {
+                    val logo = logoFor(video, choices.placement)
+                    add(OverlayEffect(listOf(LogoOverlay(logo, choices.placement))))
                 }
-                delay(200)
-            }
-        }
-        try {
-            suspendCancellableCoroutine { result ->
-                transformer.addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, done: Media3Result) {
-                        result.resume(Unit)
-                    }
+            },
+        )
+        Plan(
+            parts = listOfNotNull(intro?.let { part(it, fill) }, main, outro?.let { part(it, fill) }),
+            hasSound = info.hasSound || intro?.info?.hasSound == true || outro?.info?.hasSound == true,
+        )
+    }
 
-                    override fun onError(
-                        composition: Composition,
-                        done: Media3Result,
-                        error: ExportException,
-                    ) {
-                        result.resumeWithException(error)
-                    }
-                })
-                result.invokeOnCancellation { transformer.cancel() }
-                transformer.start(composition, file.path)
-            }
-        } finally {
-            progress.cancel()
-        }
+    private fun part(scene: StoredScene, fill: Presentation): EditedMediaItem {
+        val fade = Fade(scene.slot, scene.info.durationMs * 1000)
+        return part(
+            Uri.fromFile(scene.file),
+            pictures = listOf(fill, PictureFade(fade)),
+            sounds = listOf(GainProcessor(SoundFade(fade))),
+        )
+    }
+
+    private fun part(
+        uri: Uri,
+        pictures: List<Effect>,
+        sounds: List<AudioProcessor> = emptyList(),
+    ): EditedMediaItem =
+        EditedMediaItem.Builder(Media3Item.fromUri(uri)).setEffects(Effects(sounds, pictures)).build()
+
+    private fun logoFor(video: MediaMetadataRetriever, placement: LogoPlacement): Bitmap {
+        val pair = logos.pair() ?: throw IOException("No logo")
+        val frame = video.firstFrame() ?: return pair.main
+        return pair.on(frame, placement).bitmap
     }
 
     private fun outcomeOf(error: ExportException): ExportOutcome = when {
@@ -148,12 +110,6 @@ class VideoExporter(
         error.errorCode in UNSUPPORTED -> ExportOutcome.UNSUPPORTED
         else -> ExportOutcome.FAILED
     }
-
-    private fun MediaMetadataRetriever.number(key: Int): Int =
-        extractMetadata(key)?.toIntOrNull()
-            ?: throw UnsupportedVideo(IllegalArgumentException("No picture size"))
-
-    private class UnsupportedVideo(cause: Exception) : Exception(cause)
 
     private companion object {
         const val TAG = "Vimp"

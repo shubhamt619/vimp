@@ -11,8 +11,8 @@ void main() {
     await open(tester, FakeMedia(shared: batchOf([MediaKind.video])));
 
     expect(find.text('Your video'), findsOneWidget);
-    // The video and the logo on it.
-    expect(find.byType(Image), findsNWidgets(2));
+    // The video, the logo on it, and the strip that shows the order.
+    expect(find.byType(Image), findsNWidgets(3));
   });
 
   testWidgets('a second share replaces the first', (tester) async {

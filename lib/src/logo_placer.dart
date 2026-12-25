@@ -70,8 +70,8 @@ class _LogoPlacerState extends State<LogoPlacer> {
               Positioned.fill(
                 child: Image.memory(preview.picture, fit: BoxFit.fill),
               ),
-              for (final spot in preview.spots)
-                if (spot.placement == widget.brand.placement)
+              for (final spot in _showsLogo ? preview.spots : <PreviewSpot>[])
+                if (spot.placement == widget.brand.choices.placement)
                   _logo(spot, _area(spot, box.maxWidth / preview.width))
                 else if (widget.onPlace case final place?)
                   _box(
@@ -86,6 +86,10 @@ class _LogoPlacerState extends State<LogoPlacer> {
       ),
     );
   }
+
+  /// Photos always get the logo.
+  bool get _showsLogo =>
+      widget.brand.choices.logo || widget.item.kind == MediaKind.photo;
 
   Rect _area(PreviewSpot spot, double scale) => Rect.fromLTWH(
     spot.left * scale,

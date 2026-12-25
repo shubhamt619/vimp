@@ -5,11 +5,13 @@ import '../l10n/app_localizations.dart';
 import 'look.dart';
 import 'native/native_api.g.dart';
 
-/// Where the user adds, changes and removes their logos.
+/// Where the user adds, changes and removes their logos and scenes.
 class BrandScreen extends StatefulWidget {
   const BrandScreen({
     required this.brand,
     required this.api,
+    required this.scenes,
+    required this.onCut,
     required this.onChanged,
     required this.onClose,
     super.key,
@@ -17,6 +19,10 @@ class BrandScreen extends StatefulWidget {
 
   final Brand brand;
   final BrandHostApi api;
+  final SceneHostApi scenes;
+
+  /// Called with a video for the user to cut a scene from.
+  final void Function(SceneSlot, SceneSource) onCut;
   final ValueChanged<Brand> onChanged;
   final VoidCallback onClose;
 
@@ -27,32 +33,22 @@ class BrandScreen extends StatefulWidget {
 class _BrandScreenState extends State<BrandScreen> {
   bool _busy = false;
 
-  /// What went wrong last, and under which logo to show it.
-  (LogoSlot, String)? _problem;
+  /// What went wrong last, and under which logo or scene to show it.
+  (Enum, String)? _problem;
 
-  Future<void> _change(LogoSlot slot, Future<LogoPick?> Function() work) async {
+  /// Runs one change at a time. [work] returns what went wrong, if anything.
+  Future<void> _change(Enum slot, Future<String?> Function() work) async {
     if (_busy) return;
-    final strings = AppLocalizations.of(context);
     setState(() {
       _busy = true;
       _problem = null;
     });
+    final failed = AppLocalizations.of(context).logoFailed;
     String? problem;
     try {
-      final pick = await work();
-      if (pick != null && mounted) widget.onChanged(pick.brand);
-      problem = switch (pick?.problem) {
-        null => null,
-        LogoProblem.notPng => strings.logoNotPng,
-        LogoProblem.fileTooBig => strings.logoFileTooBig,
-        LogoProblem.tooSmall => strings.logoTooSmall,
-        LogoProblem.tooLarge => strings.logoTooLarge,
-        LogoProblem.solidBackground => strings.logoSolidBackground,
-        LogoProblem.mostlyEmpty => strings.logoMostlyEmpty,
-        LogoProblem.unreadable => strings.logoUnreadable,
-      };
+      problem = await work();
     } on PlatformException {
-      problem = strings.logoFailed;
+      problem = failed;
     }
     if (!mounted) return;
     setState(() {
@@ -61,12 +57,51 @@ class _BrandScreenState extends State<BrandScreen> {
     });
   }
 
-  void _pick(LogoSlot slot) => _change(slot, () => widget.api.pickLogo(slot));
+  void _show(Brand brand) {
+    if (mounted) widget.onChanged(brand);
+  }
 
-  void _remove(LogoSlot slot) => _change(
-    slot,
-    () async => LogoPick(brand: await widget.api.removeLogo(slot)),
-  );
+  void _pick(LogoSlot slot) => _change(slot, () async {
+    final strings = AppLocalizations.of(context);
+    final pick = await widget.api.pickLogo(slot);
+    if (pick == null) return null;
+    _show(pick.brand);
+    return switch (pick.problem) {
+      null => null,
+      LogoProblem.notPng => strings.logoNotPng,
+      LogoProblem.fileTooBig => strings.logoFileTooBig,
+      LogoProblem.tooSmall => strings.logoTooSmall,
+      LogoProblem.tooLarge => strings.logoTooLarge,
+      LogoProblem.solidBackground => strings.logoSolidBackground,
+      LogoProblem.mostlyEmpty => strings.logoMostlyEmpty,
+      LogoProblem.unreadable => strings.logoUnreadable,
+    };
+  });
+
+  void _remove(LogoSlot slot) => _change(slot, () async {
+    _show(await widget.api.removeLogo(slot));
+    return null;
+  });
+
+  void _pickScene(SceneSlot slot) => _change(slot, () async {
+    final strings = AppLocalizations.of(context);
+    final pick = await widget.scenes.pickScene();
+    if (pick?.source case final source? when mounted) {
+      widget.onCut(slot, source);
+    }
+    return switch (pick?.problem) {
+      null => null,
+      SceneProblem.notMp4 => strings.sceneNotMp4,
+      SceneProblem.tooSmall => strings.sceneTooSmall,
+      SceneProblem.tooShort => strings.sceneTooShort,
+      SceneProblem.unreadable => strings.sceneUnreadable,
+    };
+  });
+
+  void _removeScene(SceneSlot slot) => _change(slot, () async {
+    _show(await widget.scenes.removeScene(slot));
+    return null;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -91,14 +126,14 @@ class _BrandScreenState extends State<BrandScreen> {
             ],
           ),
           if (logo != null)
-            _LogoSection(
+            _CompactSection(
               title: strings.lightLogo,
               help: lightLogo == null
                   ? strings.lightLogoSame
                   : strings.lightLogoOwn,
               problem: _problemFor(LogoSlot.lightVideos),
               picture: lightLogo ?? logo,
-              background: Look.well,
+              fit: BoxFit.contain,
               actions: [
                 if (lightLogo == null)
                   _action(
@@ -117,6 +152,8 @@ class _BrandScreenState extends State<BrandScreen> {
                 ],
               ],
             ),
+          _scene(strings, SceneSlot.intro, widget.brand.intro),
+          _scene(strings, SceneSlot.outro, widget.brand.outro),
           const Spacer(),
           Padding(
             padding: const EdgeInsets.all(Look.edge),
@@ -134,7 +171,30 @@ class _BrandScreenState extends State<BrandScreen> {
     );
   }
 
-  String? _problemFor(LogoSlot slot) => switch (_problem) {
+  Widget _scene(AppLocalizations strings, SceneSlot slot, Scene? scene) {
+    final intro = slot == SceneSlot.intro;
+    return _CompactSection(
+      title: intro ? strings.intro : strings.outro,
+      help: scene == null
+          ? strings.sceneOptional
+          : strings.seconds((scene.durationMs / 1000).round()),
+      problem: _problemFor(slot),
+      picture: scene?.picture,
+      actions: [
+        if (scene == null)
+          _action(
+            intro ? strings.addIntro : strings.addOutro,
+            () => _pickScene(slot),
+          )
+        else ...[
+          _action(strings.changeLogo, () => _pickScene(slot)),
+          _action(strings.removeLogo, () => _removeScene(slot)),
+        ],
+      ],
+    );
+  }
+
+  String? _problemFor(Enum slot) => switch (_problem) {
     (final where, final problem) when where == slot => problem,
     _ => null,
   };
@@ -182,7 +242,7 @@ class _LogoSection extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Container(
-            height: 150,
+            height: 96,
             color: background,
             padding: const EdgeInsets.all(24),
             child: picture == null
@@ -206,6 +266,85 @@ class _LogoSection extends StatelessWidget {
           Transform.translate(
             offset: const Offset(-12, 0),
             child: Wrap(children: actions),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small picture beside its name, for everything after the main logo.
+class _CompactSection extends StatelessWidget {
+  const _CompactSection({
+    required this.title,
+    required this.help,
+    required this.problem,
+    required this.picture,
+    required this.actions,
+    this.fit = BoxFit.cover,
+  });
+
+  final String title;
+  final String help;
+  final String? problem;
+  final Uint8List? picture;
+  final BoxFit fit;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final picture = this.picture;
+    final problem = this.problem;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: Look.edge),
+      padding: const EdgeInsets.only(top: 14, bottom: 4),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Look.line)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            color: Look.well,
+            padding: EdgeInsets.all(fit == BoxFit.contain ? 10 : 0),
+            child: picture == null
+                ? const Icon(Icons.movie_outlined, color: Look.quiet)
+                : Image.memory(
+                    picture,
+                    fit: fit,
+                    excludeFromSemantics: true,
+                    gaplessPlayback: true,
+                  ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(title, style: text.bodyLarge),
+                ),
+                if (problem != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      problem,
+                      style: text.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                Text(help, style: text.bodyMedium?.copyWith(color: Look.quiet)),
+                Transform.translate(
+                  offset: const Offset(-12, 0),
+                  child: Wrap(children: actions),
+                ),
+              ],
+            ),
           ),
         ],
       ),
