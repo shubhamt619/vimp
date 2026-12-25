@@ -51,6 +51,8 @@ class _HomeState extends State<Home>
   @override
   void initState() {
     super.initState();
+    // The splash screen stays until there is something useful to show.
+    WidgetsBinding.instance.deferFirstFrame();
     ShareFlutterApi.setUp(this);
     ExportFlutterApi.setUp(this);
     _start();
@@ -64,23 +66,16 @@ class _HomeState extends State<Home>
   }
 
   Future<void> _start() async {
-    try {
-      _brand = await widget.native.brand.loadBrand();
-    } on PlatformException {
-      // The user can still add a logo, so carry on without one.
-    }
-    MediaBatch? share;
-    try {
-      share = await widget.native.media.takeInitialShare();
-    } on PlatformException {
-      // The start screen still works, so carry on without the share.
-    }
-    SaveStatus? save;
-    try {
-      save = await widget.native.export.saveStatus();
-    } on PlatformException {
-      // Nothing to come back to.
-    }
+    final native = widget.native;
+    // All at once, because the user is waiting. Each can fail without the others:
+    // the user can still add a logo, or choose a video from the start screen.
+    final (brand, share, save) = await (
+      _orNull(native.brand.loadBrand()),
+      _orNull(native.media.takeInitialShare()),
+      _orNull(native.export.saveStatus()),
+    ).wait;
+    if (brand != null) _brand = brand;
+    WidgetsBinding.instance.allowFirstFrame();
     if (!mounted) return;
     setState(() => _starting = false);
     if (save != null && _save == null) onSaveStatus(save);
@@ -89,6 +84,14 @@ class _HomeState extends State<Home>
       if (share != null) _open(share);
     } else {
       setState(() => _editingBrand = _brand.logo == null);
+    }
+  }
+
+  Future<T?> _orNull<T>(Future<T?> call) async {
+    try {
+      return await call;
+    } on PlatformException {
+      return null;
     }
   }
 

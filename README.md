@@ -73,6 +73,12 @@ flutter build apk --debug
 
 The app is saved as `build/app/outputs/flutter-apk/app-debug.apk`. To run it on a connected phone instead, use `flutter run`.
 
+For small, fast files to install, make one for each type of processor. Most phones need the `arm64-v8a` one.
+
+```bash
+flutter build apk --release --split-per-abi --split-debug-info=build/symbols
+```
+
 Run the Dart tests:
 
 ```bash
@@ -92,6 +98,18 @@ cd android && ./gradlew :app:testDebugUnitTest
 | `pigeons/` | The definition of the calls between Dart and Kotlin |
 
 After changing `pigeons/native_api.dart`, run `dart run pigeon --input pigeons/native_api.dart` to update both sides.
+
+## Size and speed
+
+Each pull request builds the release files and runs `tool/check_size.sh`, which fails if one grows past its limit.
+
+| File | Size | Limit |
+| --- | --- | --- |
+| `arm64-v8a`, for most phones | 16.2 MB | 17.0 MB |
+| `armeabi-v7a`, for older phones | 13.6 MB | 14.3 MB |
+| `x86_64`, for emulators | 17.4 MB | 18.3 MB |
+
+Flutter itself is most of this. How fast Vimp opens and saves on a real phone is still to be measured in [issue 16](https://github.com/shubhamt619/vimp/issues/16).
 
 ## Build order
 
