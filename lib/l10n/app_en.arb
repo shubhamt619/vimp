@@ -1,0 +1,25 @@
+{
+  "@@locale": "en",
+  "appTitle": "Vimp",
+  "@appTitle": {
+    "description": "The app's name."
+  },
+  "homeComingSoon": "Soon you can share a video here to add your brand.",
+  "@homeComingSoon": {
+    "description": "Shown on the home screen until sharing works."
+  },
+  "engineReady": "Video engine ready (Media3 {version})",
+  "@engineReady": {
+    "description": "Shown when the app can reach its native video code.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.11.2"
+      }
+    }
+  },
+  "engineUnavailable": "The video engine did not start. Close the app and open it again.",
+  "@engineUnavailable": {
+    "description": "Shown when the app cannot reach its native video code."
+  }
+}

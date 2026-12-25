@@ -58,6 +58,40 @@ Scenes are cropped to fill the shape of your video, so keep the important part i
 - **Kotlin and [Media3 Transformer](https://developer.android.com/media/media3/transformer)** create the video, using the phone's own video hardware.
 - **Android 8.0 or later** is the planned minimum.
 
+## Build it yourself
+
+You need [Flutter 3.50.4](https://docs.flutter.dev/install) and the Android SDK, version 36. Then, from this folder:
+
+```bash
+flutter pub get
+```
+
+```bash
+flutter build apk --debug
+```
+
+The app is saved as `build/app/outputs/flutter-apk/app-debug.apk`. To run it on a connected phone instead, use `flutter run`.
+
+Run the Dart tests:
+
+```bash
+flutter test
+```
+
+Run the Kotlin tests, after building the app once:
+
+```bash
+cd android && ./gradlew :app:testDebugUnitTest
+```
+
+| Folder | What is in it |
+| --- | --- |
+| `lib/` | The screens, in Dart. All on-screen words are in `lib/l10n/app_en.arb` |
+| `android/app/src/main/kotlin/` | The video code, in Kotlin |
+| `pigeons/` | The definition of the calls between Dart and Kotlin |
+
+After changing `pigeons/engine_api.dart`, run `dart run pigeon --input pigeons/engine_api.dart` to update both sides.
+
 ## Build order
 
 1. [Write the README with animated user journeys](https://github.com/shubhamt619/vimp/issues/1)
