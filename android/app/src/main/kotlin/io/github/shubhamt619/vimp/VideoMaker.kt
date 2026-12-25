@@ -1,6 +1,7 @@
 package io.github.shubhamt619.vimp
 
 import android.content.Context
+import android.util.Log
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
@@ -25,14 +26,34 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 class VideoMaker(private val context: Context) {
     /**
      * With [hasSound], parts without sound are silent, so the sound stays in step. A [bitrate] is
-     * only needed for more than the usual quality.
+     * only needed for more than the usual quality. HDR colours become ordinary ones. Not every
+     * phone can do that well, so this tries the best way first. [parts] is called for each try.
      */
     suspend fun make(
-        parts: List<EditedMediaItem>,
+        parts: () -> List<EditedMediaItem>,
         hasSound: Boolean,
         file: File,
         bitrate: Int? = null,
         onProgress: (Int) -> Unit = {},
+    ) {
+        for (mode in HDR_MODES) {
+            try {
+                make(parts(), hasSound, file, bitrate, mode, onProgress)
+                return
+            } catch (error: ExportException) {
+                if (error.errorCode !in HDR_PROBLEMS || mode == HDR_MODES.last()) throw error
+                Log.w("Vimp", "Colours can't be made ordinary with $mode", error)
+            }
+        }
+    }
+
+    private suspend fun make(
+        parts: List<EditedMediaItem>,
+        hasSound: Boolean,
+        file: File,
+        bitrate: Int?,
+        hdrMode: Int,
+        onProgress: (Int) -> Unit,
     ) = coroutineScope {
         val settings = VideoEncoderSettings.Builder().apply { bitrate?.let(::setBitrate) }.build()
         val transformer = Transformer.Builder(context)
@@ -51,7 +72,7 @@ class VideoMaker(private val context: Context) {
             EditedMediaItemSequence.withVideoFrom(parts)
         }
         val composition = Composition.Builder(sequence)
-            .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+            .setHdrMode(hdrMode)
             .build()
 
         val progress = launch {
@@ -84,5 +105,21 @@ class VideoMaker(private val context: Context) {
         } finally {
             progress.cancel()
         }
+    }
+
+    private companion object {
+        /** The last one leaves the colours a little pale, which is better than no video. */
+        val HDR_MODES = listOf(
+            Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL,
+            Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC,
+            Composition.HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR,
+        )
+
+        /** What Media3 reports when the phone can't convert HDR. */
+        val HDR_PROBLEMS = setOf(
+            ExportException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED,
+            ExportException.ERROR_CODE_DECODER_INIT_FAILED,
+            ExportException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+        )
     }
 }

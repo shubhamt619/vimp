@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,8 +10,9 @@ import 'look.dart';
 import 'media_preview.dart';
 import 'native/native.dart';
 import 'native/native_api.g.dart';
+import 'save_status.dart';
 
-/// The videos and photos the user is working on, until they are saved.
+/// The videos and photos the user is working on, from choosing to sharing.
 class BatchScreen extends StatefulWidget {
   const BatchScreen({
     required this.batch,
@@ -17,8 +20,8 @@ class BatchScreen extends StatefulWidget {
     required this.brand,
     required this.onChoose,
     required this.onEditBrand,
-    required this.onSaving,
     required this.onClose,
+    this.save,
     this.notice,
     super.key,
   });
@@ -29,9 +32,10 @@ class BatchScreen extends StatefulWidget {
   final ValueChanged<Choices> onChoose;
   final VoidCallback onEditBrand;
 
-  /// Told when saving starts and stops.
-  final ValueChanged<bool> onSaving;
   final VoidCallback onClose;
+
+  /// The save that is running or finished, if any.
+  final SaveStatus? save;
   final String? notice;
 
   @override
@@ -41,89 +45,125 @@ class BatchScreen extends StatefulWidget {
 class _BatchScreenState extends State<BatchScreen> {
   int _selected = 0;
 
-  /// The number of the video or photo being saved, or null when nothing is.
-  int? _current;
-  final _progress = _Progress();
+  /// True from the tap on save until the save is running.
+  bool _starting = false;
 
-  /// The new files in the gallery. The screen changes once there are some.
-  List<MediaItem> _saved = const [];
-  late String? _notice = widget.notice;
+  /// Why the save couldn't start.
+  String? _problem;
 
   /// Files without a preview, so there is no logo to move on them.
   final _unreadable = <String>{};
 
   List<MediaItem> get _items => widget.batch.items;
+  bool get _saving => widget.save?.running ?? false;
+
+  /// What came of the save, once there is something to share.
+  List<SaveResult> get _results => switch (widget.save) {
+    final save? when !save.running && !save.savedNothing => save.tried,
+    _ => const [],
+  };
 
   @override
-  void dispose() {
-    if (_current != null) {
-      ExportFlutterApi.setUp(null);
-      widget.native.export.cancelExport();
-    }
-    _progress.dispose();
-    super.dispose();
+  void didUpdateWidget(BatchScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.save == old.save) return;
+    // A photo can be finished before any progress arrives.
+    _starting = false;
+    if (_results.isNotEmpty) _selected = 0;
   }
 
   Future<void> _save() async {
-    if (_current != null) return;
+    if (_starting || _saving) return;
     final strings = AppLocalizations.of(context);
-    final saved = <MediaItem>[];
-    String? problem;
-    ExportFlutterApi.setUp(_progress);
-    widget.onSaving(true);
-    for (final (index, item) in _items.indexed) {
-      _progress.value = 0;
-      setState(() {
-        _current = index;
-        _notice = null;
-      });
-      final result = await _export(item);
-      // Leaving the screen stops the save.
-      if (!mounted) return;
-      if (result case ExportResult(outcome: ExportOutcome.saved, :final uri?)) {
-        saved.add(MediaItem(uri: uri, kind: item.kind));
-        continue;
-      }
-      problem = switch (result.outcome) {
-        ExportOutcome.cancelled => null,
-        ExportOutcome.noStoragePermission => strings.noStoragePermission,
-        ExportOutcome.noSpace => strings.noSpace,
-        ExportOutcome.unsupported => strings.unsupported(item.kind.name),
-        ExportOutcome.saved ||
-        ExportOutcome.failed => strings.saveFailed(item.kind.name),
-      };
-      // The next one would fail for the same reason.
-      if (result.outcome
-          case ExportOutcome.cancelled ||
-              ExportOutcome.noStoragePermission ||
-              ExportOutcome.noSpace) {
-        break;
-      }
-    }
-    widget.onSaving(false);
-    final missing = _items.length - saved.length;
     setState(() {
-      _current = null;
-      _saved = saved;
-      if (saved.isNotEmpty) _selected = 0;
-      _notice = saved.isNotEmpty && missing > 0
-          ? [?problem, strings.someNotSaved(missing)].last
-          : problem;
+      _starting = true;
+      _problem = null;
+    });
+    String? problem;
+    try {
+      final check = await widget.native.export.checkSave(_items);
+      if (!mounted) return;
+      if (check.problem case final outcome?) {
+        problem = _reason(strings, outcome, _items.first.kind);
+      } else if (await _accepts(check.longestMs)) {
+        await widget.native.export.startSave(_items, widget.brand.choices);
+        // The buttons change when the first status arrives.
+        return;
+      }
+    } on PlatformException {
+      problem = strings.saveFailed(_items.first.kind.name);
+    }
+    if (!mounted) return;
+    setState(() {
+      _starting = false;
+      _problem = problem;
     });
   }
 
-  Future<ExportResult> _export(MediaItem item) async {
-    try {
-      return await widget.native.export.export(item, widget.brand.choices);
-    } on PlatformException {
-      return ExportResult(outcome: ExportOutcome.failed);
-    }
+  /// Asks before starting on something that takes long.
+  Future<bool> _accepts(int longestMs) async {
+    final minutes = longestMs ~/ Duration.millisecondsPerMinute;
+    if (longestMs <= 10 * Duration.millisecondsPerMinute) return true;
+    final strings = AppLocalizations.of(context);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(strings.longTitle(minutes)),
+        content: Text(strings.longHelp),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(strings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(strings.saveAnyway),
+          ),
+        ],
+      ),
+    );
+    return (yes ?? false) && mounted;
   }
 
-  void _share() => widget.native.export.shareSaved(_saved);
+  String? _reason(
+    AppLocalizations strings,
+    ExportOutcome outcome,
+    MediaKind kind,
+  ) => switch (outcome) {
+    ExportOutcome.saved || ExportOutcome.cancelled => null,
+    ExportOutcome.noStoragePermission => strings.noStoragePermission,
+    ExportOutcome.noSpace => strings.noSpace,
+    ExportOutcome.missing => strings.missing(kind.name),
+    ExportOutcome.unsupported => strings.unsupported(kind.name),
+    ExportOutcome.failed => strings.saveFailed(kind.name),
+  };
+
+  /// What the user should know now, above the picture.
+  String? _message(AppLocalizations strings) {
+    if (_problem != null) return _problem;
+    final save = widget.save;
+    if (save == null || save.running) return widget.notice;
+    final results = _results;
+    if (results.isEmpty) {
+      if (save.tried.isEmpty) return widget.notice;
+      final last = save.tried.last;
+      return _reason(strings, last.outcome, last.item.kind);
+    }
+    final shown = results[_selected];
+    if (_reason(strings, shown.outcome, shown.item.kind) case final reason?) {
+      return reason;
+    }
+    if (results.last.outcome == ExportOutcome.noSpace) return strings.noSpace;
+    final failed = results.length - save.saved.length;
+    if (failed > 0) return strings.someNotSaved(failed);
+    final unfinished = save.items.length - results.length;
+    return unfinished > 0 ? strings.stoppedEarly(unfinished) : widget.notice;
+  }
+
+  void _share() => widget.native.export.shareSaved(widget.save!.saved);
 
   String _title(AppLocalizations strings) {
-    if (_saved.isNotEmpty) return strings.saved(_saved.length);
+    if (_results.isNotEmpty) return strings.saved(widget.save!.saved.length);
     final kinds = {for (final item in _items) item.kind};
     if (kinds.length > 1) return strings.yourItems(_items.length);
     return switch (kinds.single) {
@@ -136,13 +176,20 @@ class _BatchScreenState extends State<BatchScreen> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
-    final items = _saved.isEmpty ? _items : _saved;
+    final results = _results;
+    final items = results.isEmpty
+        ? _items
+        : [for (final result in results) result.item];
     final item = items[_selected];
     return Scaffold(
       body: ScreenBody(
         children: [
-          ScreenTitle(title: _title(strings), onClose: widget.onClose),
-          if (_notice case final notice?)
+          ScreenTitle(
+            title: _title(strings),
+            // Closing could look like a way to stop, and the save has Cancel.
+            onClose: _saving ? null : widget.onClose,
+          ),
+          if (_message(strings) case final notice?)
             Padding(
               padding: const EdgeInsets.fromLTRB(Look.edge, 0, Look.edge, 14),
               child: Semantics(
@@ -158,13 +205,13 @@ class _BatchScreenState extends State<BatchScreen> {
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: _saved.isEmpty
+                    child: results.isEmpty
                         ? LogoPlacer(
                             key: ValueKey(item.uri),
                             item: item,
                             media: widget.native.media,
                             brand: widget.brand,
-                            onPlace: _current == null
+                            onPlace: !_saving && !_starting
                                 ? (place) => widget.onChoose(
                                     widget.brand.choices.copyWith(
                                       placement: place,
@@ -195,7 +242,13 @@ class _BatchScreenState extends State<BatchScreen> {
                 itemCount: items.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) => _Thumbnail(
-                  label: strings.itemLabel(items[index].kind.name, index + 1),
+                  label: strings.itemLabel(
+                    items[index].kind.name,
+                    results.isEmpty ? index + 1 : results[index].number,
+                  ),
+                  failed:
+                      results.isNotEmpty &&
+                      results[index].outcome != ExportOutcome.saved,
                   selected: index == _selected,
                   onTap: () => setState(() => _selected = index),
                   child: MediaPreview(
@@ -222,37 +275,32 @@ class _BatchScreenState extends State<BatchScreen> {
 
   List<Widget> _controls(AppLocalizations strings, TextTheme text) {
     final quiet = text.bodyMedium?.copyWith(color: Look.quiet);
-    if (_saved.isNotEmpty) {
+    if (_results.isNotEmpty) {
       return [
         FilledButton(onPressed: _share, child: Text(strings.shareNow)),
         const SizedBox(height: 10),
         OutlinedButton(onPressed: widget.onClose, child: Text(strings.done)),
       ];
     }
-    if (_current case final current?) {
+    if (widget.save case final save? when save.running) {
+      final number = min(save.results.length + 1, save.items.length);
       return [
-        ValueListenableBuilder(
-          valueListenable: _progress,
-          builder: (context, percent, _) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                strings.saving(_items.length, current + 1, percent),
-                style: text.bodyLarge,
-              ),
-              const SizedBox(height: 10),
-              LinearProgressIndicator(
-                value: percent / 100,
-                minHeight: 8,
-                color: Look.ink,
-                backgroundColor: Look.line,
-              ),
-            ],
-          ),
+        Text(
+          strings.saving(save.items.length, number, save.percent),
+          style: text.bodyLarge,
         ),
+        const SizedBox(height: 10),
+        LinearProgressIndicator(
+          value: save.percent / 100,
+          minHeight: 8,
+          color: Look.ink,
+          backgroundColor: Look.line,
+        ),
+        const SizedBox(height: 10),
+        Text(strings.mayLeave, style: quiet),
         const SizedBox(height: 16),
         OutlinedButton(
-          onPressed: widget.native.export.cancelExport,
+          onPressed: widget.native.export.cancelSave,
           child: Text(strings.cancel),
         ),
       ];
@@ -295,38 +343,34 @@ class _BatchScreenState extends State<BatchScreen> {
         const SizedBox(height: 14),
       ],
       FilledButton(
-        onPressed: canSave ? _save : null,
+        onPressed: canSave && !_starting ? _save : null,
         child: Text(strings.save),
       ),
     ];
   }
 }
 
-/// How much of the current one is done, from 0 to 100.
-class _Progress extends ValueNotifier<int> implements ExportFlutterApi {
-  _Progress() : super(0);
-
-  @override
-  void onProgress(int percent) => value = percent;
-}
-
 class _Thumbnail extends StatelessWidget {
   const _Thumbnail({
     required this.label,
     required this.selected,
+    required this.failed,
     required this.onTap,
     required this.child,
   });
 
   final String label;
   final bool selected;
+
+  /// Puts a cross on it.
+  final bool failed;
   final VoidCallback onTap;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: label,
+      label: failed ? AppLocalizations.of(context).itemNotSaved(label) : label,
       button: true,
       selected: selected,
       excludeSemantics: true,
@@ -341,7 +385,23 @@ class _Thumbnail extends StatelessWidget {
               width: selected ? 3 : 1,
             ),
           ),
-          child: child,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child,
+              if (failed)
+                const Align(
+                  alignment: Alignment.bottomRight,
+                  child: ColoredBox(
+                    color: Look.ink,
+                    child: Padding(
+                      padding: EdgeInsets.all(3),
+                      child: Icon(Icons.close, size: 20, color: Look.paper),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

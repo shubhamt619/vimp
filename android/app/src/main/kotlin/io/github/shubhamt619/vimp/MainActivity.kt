@@ -15,12 +15,10 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -33,19 +31,19 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
     private var pendingPick: CompletableDeferred<List<Uri>>? = null
     private var pendingPermission: CompletableDeferred<Boolean>? = null
     private var scenePlayer: ScenePlayer? = null
-    private var exporting: Deferred<ExportResult>? = null
     private val logos by lazy { BrandLogos(applicationContext) }
     private val scenes by lazy { BrandScenes(applicationContext) }
     private val choices by lazy { BrandChoices(applicationContext) }
     private val gallery by lazy { Gallery(applicationContext) }
-    private val videoExporter by lazy { VideoExporter(applicationContext, logos, scenes, gallery) }
-    private val photoExporter by lazy { PhotoExporter(applicationContext, logos, gallery) }
+    private val notifications by lazy { SaveNotifications(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Turning the phone or returning from the recent apps list must not repeat an old share.
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromHistory) initialShare = readShare(intent)
         super.onCreate(savedInstanceState)
+        scope.launch(Dispatchers.IO) { Saves.removeLeftovers(applicationContext) }
+        scope.launch { Saves.status.filterNotNull().collect(::showStatus) }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -87,10 +85,13 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
 
     override fun onStart() {
         super.onStart()
+        Saves.appVisible = true
+        notifications.removeResult()
         scenePlayer?.resume()
     }
 
     override fun onStop() {
+        Saves.appVisible = false
         scenePlayer?.pause()
         super.onStop()
     }
@@ -184,26 +185,31 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
         brand()
     }
 
-    override suspend fun export(item: MediaItem, choices: Choices): ExportResult {
-        if (!canSave()) return ExportResult(ExportOutcome.NO_STORAGE_PERMISSION)
-        exporting?.cancelAndJoin()
-        val uri = Uri.parse(item.uri)
-        val export = scope.async {
-            when (item.kind) {
-                MediaKind.VIDEO -> videoExporter.export(uri, choices, ::showProgress)
-                MediaKind.PHOTO -> photoExporter.export(uri, choices.placement)
-            }
-        }
-        exporting = export
-        return try {
-            export.await()
-        } catch (_: CancellationException) {
-            ExportResult(ExportOutcome.CANCELLED)
-        }
+    override suspend fun checkSave(items: List<MediaItem>): SaveCheck {
+        if (!canSave()) return SaveCheck(ExportOutcome.NO_STORAGE_PERMISSION, 0)
+        return withContext(Dispatchers.IO) { SaveChecker(applicationContext, gallery).check(items) }
     }
 
-    override fun cancelExport() {
-        exporting?.cancel()
+    override fun startSave(items: List<MediaItem>, choices: Choices) {
+        Saves.start(this, items, choices)
+        if (items.any { it.kind == MediaKind.VIDEO }) askForNotifications()
+    }
+
+    override fun saveStatus(): SaveStatus? = Saves.status.value
+
+    override fun cancelSave() = Saves.cancel(this)
+
+    override fun clearSave() = Saves.clear()
+
+    /** Asks once, when it first makes sense. The save doesn't wait for the answer. */
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        val asked = getPreferences(MODE_PRIVATE)
+        if (asked.getBoolean(permission, false)) return
+        if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return
+        asked.edit().putBoolean(permission, true).apply()
+        requestPermissions(arrayOf(permission), NOTIFICATION_REQUEST)
     }
 
     override fun shareSaved(items: List<MediaItem>) {
@@ -229,14 +235,12 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
         )
     }
 
-    private fun showProgress(percent: Int) {
-        val api = exportApi ?: return
-        scope.launch {
-            try {
-                api.onProgress(percent.toLong())
-            } catch (error: FlutterError) {
-                Log.w(TAG, "Progress not delivered", error)
-            }
+    private suspend fun showStatus(status: SaveStatus) {
+        try {
+            exportApi?.onSaveStatus(status)
+        } catch (error: FlutterError) {
+            // The app is still starting. It asks for the status itself when it is ready.
+            Log.w(TAG, "Status not delivered", error)
         }
     }
 
@@ -377,5 +381,6 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
         const val TAG = "Vimp"
         const val PICK_REQUEST = 1
         const val PERMISSION_REQUEST = 2
+        const val NOTIFICATION_REQUEST = 3
     }
 }

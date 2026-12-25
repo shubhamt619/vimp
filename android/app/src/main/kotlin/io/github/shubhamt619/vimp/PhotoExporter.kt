@@ -30,7 +30,7 @@ class PhotoExporter(
                 return@withContext ExportResult(ExportOutcome.UNSUPPORTED)
             }
             ensureActive()
-            val file = File(File(context.cacheDir, "export").apply { mkdirs() }, "photo.jpg")
+            val file = File(Saves.folder(context).apply { mkdirs() }, "photo.jpg")
             try {
                 draw(photo, placement)
                 file.outputStream().use {

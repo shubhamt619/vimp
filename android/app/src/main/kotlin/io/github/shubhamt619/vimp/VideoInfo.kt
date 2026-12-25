@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -13,6 +14,8 @@ data class VideoInfo(
     val height: Int,
     val durationMs: Long,
     val hasSound: Boolean,
+    /** Null if Android doesn't say. */
+    val framesPerSecond: Float? = null,
 ) {
     val shortSide get() = min(width, height)
 
@@ -30,13 +33,21 @@ data class VideoInfo(
             val height = retriever.number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
             val turn = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
             val sideways = turn == "90" || turn == "270"
+            val durationMs = retriever.number(MediaMetadataRetriever.METADATA_KEY_DURATION).toLong()
             return VideoInfo(
                 width = if (sideways) height else width,
                 height = if (sideways) width else height,
-                durationMs = retriever.number(MediaMetadataRetriever.METADATA_KEY_DURATION).toLong(),
+                durationMs = durationMs,
                 hasSound = retriever
                     .extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes",
+                framesPerSecond = frames(retriever)?.let { it * 1000f / durationMs.coerceAtLeast(1) },
             )
+        }
+
+        private fun frames(retriever: MediaMetadataRetriever): Int? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+            val key = MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT
+            return retriever.extractMetadata(key)?.toIntOrNull()
         }
 
         private fun MediaMetadataRetriever.number(key: Int): Int =

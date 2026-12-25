@@ -138,6 +138,9 @@ enum ExportOutcome {
   cancelled,
   noStoragePermission,
   noSpace,
+
+  /// The file was deleted, moved, or is no longer shared with the app.
+  missing,
   unsupported,
   failed,
 }
@@ -739,6 +742,118 @@ class ExportResult {
   }
 }
 
+/// What there is to know before a save starts.
+class SaveCheck {
+  SaveCheck({this.problem, required this.longestMs});
+
+  /// Why the save can't start, if it can't.
+  ExportOutcome? problem;
+
+  /// The length of the longest video.
+  int longestMs;
+
+  List<Object?> _toList() {
+    return <Object?>[problem, longestMs];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static SaveCheck decode(Object result) {
+    result as List<Object?>;
+    return SaveCheck(
+      problem: result[0] as ExportOutcome?,
+      longestMs: result[1]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! SaveCheck || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(problem, other.problem) &&
+        _deepEquals(longestMs, other.longestMs);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'SaveCheck(problem: $problem, longestMs: $longestMs)';
+  }
+}
+
+/// How far a save has got.
+class SaveStatus {
+  SaveStatus({
+    required this.items,
+    required this.results,
+    required this.percent,
+    required this.running,
+  });
+
+  List<MediaItem> items;
+
+  /// One for each item that is done, in the same order. There are fewer than
+  /// [items] while the save is running, or if it stopped early.
+  List<ExportResult> results;
+
+  /// How much of the current item is done, from 0 to 100.
+  int percent;
+
+  bool running;
+
+  List<Object?> _toList() {
+    return <Object?>[items, results, percent, running];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static SaveStatus decode(Object result) {
+    result as List<Object?>;
+    return SaveStatus(
+      items: (result[0]! as List<Object?>).cast<MediaItem>(),
+      results: (result[1]! as List<Object?>).cast<ExportResult>(),
+      percent: result[2]! as int,
+      running: result[3]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! SaveStatus || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(items, other.items) &&
+        _deepEquals(results, other.results) &&
+        _deepEquals(percent, other.percent) &&
+        _deepEquals(running, other.running);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'SaveStatus(items: $items, results: $results, percent: $percent, running: $running)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -800,6 +915,12 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is ExportResult) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
+    } else if (value is SaveCheck) {
+      buffer.putUint8(147);
+      writeValue(buffer, value.encode());
+    } else if (value is SaveStatus) {
+      buffer.putUint8(148);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -851,6 +972,10 @@ class _PigeonCodec extends StandardMessageCodec {
         return LogoPreview.decode(readValue(buffer)!);
       case 146:
         return ExportResult.decode(readValue(buffer)!);
+      case 147:
+        return SaveCheck.decode(readValue(buffer)!);
+      case 148:
+        return SaveStatus.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -1237,17 +1362,18 @@ class ExportHostApi {
 
   final String pigeonVar_messageChannelSuffix;
 
-  /// Saves a finished copy of the video or photo to the gallery.
-  Future<ExportResult> export(MediaItem item, Choices choices) async {
+  /// Asks for permission if needed, then looks for anything the user should
+  /// know before saving.
+  Future<SaveCheck> checkSave(List<MediaItem> items) async {
     final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.ExportHostApi.export$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.vimp.ExportHostApi.checkSave$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[item, choices],
+      <Object?>[items],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
@@ -1255,13 +1381,71 @@ class ExportHostApi {
       pigeonVar_channelName,
       isNullValid: false,
     );
-    return pigeonVar_replyValue! as ExportResult;
+    return pigeonVar_replyValue! as SaveCheck;
   }
 
-  /// Stops the export that is running, if any, and removes its files.
-  Future<void> cancelExport() async {
+  /// Starts saving finished copies to the gallery, one after another. It
+  /// carries on when the app is closed.
+  Future<void> startSave(List<MediaItem> items, Choices choices) async {
     final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.ExportHostApi.cancelExport$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.vimp.ExportHostApi.startSave$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[items, choices],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// The save that is running, or a finished one until [clearSave].
+  Future<SaveStatus?> saveStatus() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.ExportHostApi.saveStatus$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as SaveStatus?;
+  }
+
+  /// Stops the save. Copies that are already finished are kept.
+  Future<void> cancelSave() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.ExportHostApi.cancelSave$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Forgets a finished save, once the user has seen it.
+  Future<void> clearSave() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.ExportHostApi.clearSave$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -1300,7 +1484,7 @@ class ExportHostApi {
 abstract class ExportFlutterApi {
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
-  void onProgress(int percent);
+  void onSaveStatus(SaveStatus status);
 
   static void setUp(
     ExportFlutterApi? api, {
@@ -1312,7 +1496,7 @@ abstract class ExportFlutterApi {
         : '';
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
-        'dev.flutter.pigeon.vimp.ExportFlutterApi.onProgress$messageChannelSuffix',
+        'dev.flutter.pigeon.vimp.ExportFlutterApi.onSaveStatus$messageChannelSuffix',
         pigeonChannelCodec,
         binaryMessenger: binaryMessenger,
       );
@@ -1321,9 +1505,9 @@ abstract class ExportFlutterApi {
       } else {
         pigeonVar_channel.setMessageHandler((Object? message) async {
           final List<Object?> args = message! as List<Object?>;
-          final int arg_percent = args[0]! as int;
+          final SaveStatus arg_status = args[0]! as SaveStatus;
           try {
-            api.onProgress(arg_percent);
+            api.onSaveStatus(arg_status);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

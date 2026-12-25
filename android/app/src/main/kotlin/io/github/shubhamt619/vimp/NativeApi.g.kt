@@ -294,8 +294,10 @@ enum class ExportOutcome(val raw: Int) {
   CANCELLED(1),
   NO_STORAGE_PERMISSION(2),
   NO_SPACE(3),
-  UNSUPPORTED(4),
-  FAILED(5);
+  /** The file was deleted, moved, or is no longer shared with the app. */
+  MISSING(4),
+  UNSUPPORTED(5),
+  FAILED(6);
 
   companion object {
     private val pigeonValues = values()
@@ -848,6 +850,111 @@ data class ExportResult (
     return "ExportResult(outcome=$outcome, uri=$uri)"
   }
 }
+
+/**
+ * What there is to know before a save starts.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class SaveCheck (
+  /** Why the save can't start, if it can't. */
+  val problem: ExportOutcome? = null,
+  /** The length of the longest video. */
+  val longestMs: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): SaveCheck {
+      val problem = pigeonVar_list[0] as ExportOutcome?
+      val longestMs = pigeonVar_list[1] as Long
+      return SaveCheck(problem, longestMs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      problem,
+      longestMs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as SaveCheck
+    return NativeApiPigeonUtils.deepEquals(this.problem, other.problem) && NativeApiPigeonUtils.deepEquals(this.longestMs, other.longestMs)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.problem)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.longestMs)
+    return result
+  }
+  override fun toString(): String {
+    return "SaveCheck(problem=$problem, longestMs=$longestMs)"
+  }
+}
+
+/**
+ * How far a save has got.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class SaveStatus (
+  val items: List<MediaItem>,
+  /**
+   * One for each item that is done, in the same order. There are fewer than
+   * [items] while the save is running, or if it stopped early.
+   */
+  val results: List<ExportResult>,
+  /** How much of the current item is done, from 0 to 100. */
+  val percent: Long,
+  val running: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): SaveStatus {
+      val items = pigeonVar_list[0] as List<MediaItem>
+      val results = pigeonVar_list[1] as List<ExportResult>
+      val percent = pigeonVar_list[2] as Long
+      val running = pigeonVar_list[3] as Boolean
+      return SaveStatus(items, results, percent, running)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      items,
+      results,
+      percent,
+      running,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as SaveStatus
+    return NativeApiPigeonUtils.deepEquals(this.items, other.items) && NativeApiPigeonUtils.deepEquals(this.results, other.results) && NativeApiPigeonUtils.deepEquals(this.percent, other.percent) && NativeApiPigeonUtils.deepEquals(this.running, other.running)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.items)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.results)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.percent)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.running)
+    return result
+  }
+  override fun toString(): String {
+    return "SaveStatus(items=$items, results=$results, percent=$percent, running=$running)"
+  }
+}
 private open class NativeApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -941,6 +1048,16 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
           ExportResult.fromList(it)
         }
       }
+      147.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          SaveCheck.fromList(it)
+        }
+      }
+      148.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          SaveStatus.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -1016,6 +1133,14 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
       }
       is ExportResult -> {
         stream.write(146)
+        writeValue(stream, value.toList())
+      }
+      is SaveCheck -> {
+        stream.write(147)
+        writeValue(stream, value.toList())
+      }
+      is SaveStatus -> {
+        stream.write(148)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1381,10 +1506,22 @@ interface SceneHostApi {
 }
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface ExportHostApi {
-  /** Saves a finished copy of the video or photo to the gallery. */
-  suspend fun export(item: MediaItem, choices: Choices): ExportResult
-  /** Stops the export that is running, if any, and removes its files. */
-  fun cancelExport()
+  /**
+   * Asks for permission if needed, then looks for anything the user should
+   * know before saving.
+   */
+  suspend fun checkSave(items: List<MediaItem>): SaveCheck
+  /**
+   * Starts saving finished copies to the gallery, one after another. It
+   * carries on when the app is closed.
+   */
+  fun startSave(items: List<MediaItem>, choices: Choices)
+  /** The save that is running, or a finished one until [clearSave]. */
+  fun saveStatus(): SaveStatus?
+  /** Stops the save. Copies that are already finished are kept. */
+  fun cancelSave()
+  /** Forgets a finished save, once the user has seen it. */
+  fun clearSave()
   /** Opens the Android share list for saved videos and photos. */
   fun shareSaved(items: List<MediaItem>)
 
@@ -1398,15 +1535,14 @@ interface ExportHostApi {
     fun setUp(binaryMessenger: BinaryMessenger, api: ExportHostApi?, messageChannelSuffix: String = "") {
       val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.export$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.checkSave$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
-            val itemArg = args[0] as MediaItem
-            val choicesArg = args[1] as Choices
+            val itemsArg = args[0] as List<MediaItem>
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                listOf(api.export(itemArg, choicesArg))
+                listOf(api.checkSave(itemsArg))
               } catch (exception: Throwable) {
                 NativeApiPigeonUtils.wrapError(exception)
               }
@@ -1418,11 +1554,61 @@ interface ExportHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.cancelExport$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.startSave$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val itemsArg = args[0] as List<MediaItem>
+            val choicesArg = args[1] as Choices
+            val wrapped: List<Any?> = try {
+              api.startSave(itemsArg, choicesArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.saveStatus$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
             val wrapped: List<Any?> = try {
-              api.cancelExport()
+              listOf(api.saveStatus())
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.cancelSave$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.cancelSave()
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.ExportHostApi.clearSave$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.clearSave()
               listOf(null)
             } catch (exception: Throwable) {
               NativeApiPigeonUtils.wrapError(exception)
@@ -1462,13 +1648,13 @@ class ExportFlutterApi(private val binaryMessenger: BinaryMessenger, private val
       NativeApiPigeonCodec()
     }
   }
-  suspend fun onProgress(percentArg: Long)
+  suspend fun onSaveStatus(statusArg: SaveStatus)
 {
     val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
     return suspendCancellableCoroutine { continuation ->
-      val channelName = "dev.flutter.pigeon.vimp.ExportFlutterApi.onProgress$separatedMessageChannelSuffix"
+      val channelName = "dev.flutter.pigeon.vimp.ExportFlutterApi.onSaveStatus$separatedMessageChannelSuffix"
       val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
-      channel.send(listOf(percentArg)) {
+      channel.send(listOf(statusArg)) {
         if (it is List<*>) {
           if (it.size > 1) {
             continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))

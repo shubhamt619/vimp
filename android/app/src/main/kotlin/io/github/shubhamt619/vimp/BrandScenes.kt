@@ -100,7 +100,7 @@ class BrandScenes(private val context: Context) {
         // One at a time, because the user can leave and choose another scene while this runs.
         saving.withLock {
             try {
-                VideoMaker(context).make(listOf(item), info.hasSound, new, BITRATE)
+                VideoMaker(context).make({ listOf(item) }, info.hasSound, new, BITRATE)
                 withContext(Dispatchers.IO) {
                     if (!new.renameTo(file(slot))) throw IOException("Scene not stored")
                 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's mark. Android shows it in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M6.5,3H17.5A1.5,1.5 0 0 1 19,4.5V19.5A1.5,1.5 0 0 1 17.5,21H6.5A1.5,1.5 0 0 1 5,19.5V4.5A1.5,1.5 0 0 1 6.5,3Z"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFFFFFFF" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11,14H16V18H11Z" />
+</vector>

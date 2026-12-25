@@ -123,25 +123,33 @@ class ScreenBody extends StatelessWidget {
   }
 }
 
-/// The bar at the top of a screen, with a button to leave it.
+/// The bar at the top of a screen, usually with a button to leave it.
 class ScreenTitle extends StatelessWidget {
-  const ScreenTitle({required this.title, required this.onClose, super.key});
+  const ScreenTitle({required this.title, this.onClose, super.key});
 
   final String title;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, Look.edge, 8),
+      padding: EdgeInsets.fromLTRB(
+        onClose == null ? Look.edge : 8,
+        8,
+        Look.edge,
+        8,
+      ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onClose,
-            tooltip: AppLocalizations.of(context).close,
-            icon: const Icon(Icons.close, size: 28),
-          ),
-          const SizedBox(width: 4),
+          if (onClose != null) ...[
+            IconButton(
+              onPressed: onClose,
+              tooltip: AppLocalizations.of(context).close,
+              icon: const Icon(Icons.close, size: 28),
+            ),
+            const SizedBox(width: 4),
+          ] else
+            const SizedBox(height: 48),
           Expanded(
             child: Semantics(
               header: true,

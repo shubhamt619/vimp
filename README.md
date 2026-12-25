@@ -87,7 +87,7 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 | Folder | What is in it |
 | --- | --- |
-| `lib/` | The screens, in Dart. All on-screen words are in `lib/l10n/app_en.arb` |
+| `lib/` | The screens, in Dart. All on-screen words are in `lib/l10n/app_en.arb`, and the words in notifications are in `android/app/src/main/res/values/strings.xml` |
 | `android/app/src/main/kotlin/` | The video code, in Kotlin |
 | `pigeons/` | The definition of the calls between Dart and Kotlin |
 

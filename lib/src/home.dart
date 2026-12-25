@@ -7,6 +7,7 @@ import 'brand_screen.dart';
 import 'brand_switches.dart';
 import 'native/native.dart';
 import 'native/native_api.g.dart';
+import 'save_status.dart';
 import 'scene_screen.dart';
 import 'start_screen.dart';
 
@@ -20,7 +21,8 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> implements ShareFlutterApi {
+class _HomeState extends State<Home>
+    implements ShareFlutterApi, ExportFlutterApi {
   bool _starting = true;
   Brand _brand = Brand(
     choices: Choices(
@@ -35,7 +37,13 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
 
   /// The video the user is cutting a scene from, while editing the brand.
   ({SceneSlot slot, SceneSource source})? _scene;
-  bool _saving = false;
+
+  /// The save that is running, or a finished one the user is looking at. It
+  /// runs outside this screen, so it may have started before the app opened.
+  SaveStatus? _save;
+
+  /// Something shared during a save. It opens when the save is dealt with.
+  MediaBatch? _next;
 
   /// Something the user should know, shown until they do the next thing.
   String? _notice;
@@ -44,12 +52,14 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
   void initState() {
     super.initState();
     ShareFlutterApi.setUp(this);
+    ExportFlutterApi.setUp(this);
     _start();
   }
 
   @override
   void dispose() {
     ShareFlutterApi.setUp(null);
+    ExportFlutterApi.setUp(null);
     super.dispose();
   }
 
@@ -65,8 +75,15 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
     } on PlatformException {
       // The start screen still works, so carry on without the share.
     }
+    SaveStatus? save;
+    try {
+      save = await widget.native.export.saveStatus();
+    } on PlatformException {
+      // Nothing to come back to.
+    }
     if (!mounted) return;
     setState(() => _starting = false);
+    if (save != null && _save == null) onSaveStatus(save);
     // Something shared while the app was starting is newer, so it wins.
     if (_batch == null) {
       if (share != null) _open(share);
@@ -78,22 +95,55 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
   @override
   void onShare(MediaBatch batch) => _open(batch);
 
-  void _open(MediaBatch batch) {
+  @override
+  void onSaveStatus(SaveStatus status) {
+    if (!mounted) return;
+    if (!status.running && status.savedNothing) {
+      if (_next case final next?) {
+        _open(next, notice: AppLocalizations.of(context).lastNotSaved);
+        return;
+      }
+    }
+    setState(() {
+      _save = status;
+      if (!status.running) _notice = null;
+      // The app was closed in between, so this is all it knows.
+      _batch ??= MediaBatch(items: status.items, skipped: 0);
+      _scene = null;
+      _editingBrand = false;
+    });
+  }
+
+  void _open(MediaBatch batch, {String? notice}) {
     if (!mounted) return;
     final strings = AppLocalizations.of(context);
+    if (_save?.running ?? false) {
+      setState(() {
+        if (batch.items.isNotEmpty) _next = batch;
+        _notice = batch.items.isEmpty
+            ? strings.nothingUsable
+            : strings.opensNext;
+      });
+      return;
+    }
+    if (_save != null) _forgetSave();
     setState(() {
       _notice = switch (batch) {
         MediaBatch(items: []) => strings.nothingUsable,
-        _ when _saving => strings.saveInterrupted,
         MediaBatch(skipped: > 0) => strings.someSkipped(batch.skipped),
-        _ => null,
+        _ => notice,
       };
       _batch = batch.items.isEmpty ? null : batch;
-      _saving = false;
+      _next = null;
       _scene = null;
       // Nothing can be saved without a logo. The user comes back to it afterwards.
       _editingBrand = _batch != null && _brand.logo == null;
     });
+  }
+
+  void _forgetSave() {
+    _save = null;
+    widget.native.export.clearSave().ignore();
   }
 
   Future<void> _pick() async {
@@ -107,7 +157,16 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
     }
   }
 
-  void _close() => setState(() {
+  void _close() {
+    final next = _next;
+    if (_scene == null && !_editingBrand && next != null) {
+      _open(next);
+      return;
+    }
+    setState(_goBack);
+  }
+
+  void _goBack() {
     if (_scene != null) {
       _scene = null;
       return;
@@ -118,8 +177,8 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
     }
     _batch = null;
     _notice = null;
-    _saving = false;
-  });
+    if (_save != null) _forgetSave();
+  }
 
   Future<void> _choose(Choices choices) async {
     setState(() => _brand = _brand.withChoices(choices));
@@ -146,7 +205,8 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
     final batch = _batch;
     final scene = _scene;
     return PopScope(
-      canPop: batch == null && !_editingBrand,
+      // A save carries on when the app is closed.
+      canPop: (batch == null && !_editingBrand) || (_save?.running ?? false),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
@@ -179,7 +239,7 @@ class _HomeState extends State<Home> implements ShareFlutterApi {
               brand: _brand,
               onChoose: _choose,
               onEditBrand: _editBrand,
-              onSaving: (saving) => _saving = saving,
+              save: _save,
               onClose: _close,
             ),
     );

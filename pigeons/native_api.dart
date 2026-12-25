@@ -169,6 +169,9 @@ enum ExportOutcome {
   cancelled,
   noStoragePermission,
   noSpace,
+
+  /// The file was deleted, moved, or is no longer shared with the app.
+  missing,
   unsupported,
   failed,
 }
@@ -180,6 +183,37 @@ class ExportResult {
 
   /// The new file in the gallery, when [outcome] is saved.
   final String? uri;
+}
+
+/// What there is to know before a save starts.
+class SaveCheck {
+  SaveCheck({this.problem, required this.longestMs});
+
+  /// Why the save can't start, if it can't.
+  final ExportOutcome? problem;
+
+  /// The length of the longest video.
+  final int longestMs;
+}
+
+/// How far a save has got.
+class SaveStatus {
+  SaveStatus({
+    required this.items,
+    required this.results,
+    required this.percent,
+    required this.running,
+  });
+
+  final List<MediaItem> items;
+
+  /// One for each item that is done, in the same order. There are fewer than
+  /// [items] while the save is running, or if it stopped early.
+  final List<ExportResult> results;
+
+  /// How much of the current item is done, from 0 to 100.
+  final int percent;
+  final bool running;
 }
 
 @HostApi()
@@ -246,12 +280,23 @@ abstract class SceneHostApi {
 
 @HostApi()
 abstract class ExportHostApi {
-  /// Saves a finished copy of the video or photo to the gallery.
+  /// Asks for permission if needed, then looks for anything the user should
+  /// know before saving.
   @async
-  ExportResult export(MediaItem item, Choices choices);
+  SaveCheck checkSave(List<MediaItem> items);
 
-  /// Stops the export that is running, if any, and removes its files.
-  void cancelExport();
+  /// Starts saving finished copies to the gallery, one after another. It
+  /// carries on when the app is closed.
+  void startSave(List<MediaItem> items, Choices choices);
+
+  /// The save that is running, or a finished one until [clearSave].
+  SaveStatus? saveStatus();
+
+  /// Stops the save. Copies that are already finished are kept.
+  void cancelSave();
+
+  /// Forgets a finished save, once the user has seen it.
+  void clearSave();
 
   /// Opens the Android share list for saved videos and photos.
   void shareSaved(List<MediaItem> items);
@@ -259,7 +304,7 @@ abstract class ExportHostApi {
 
 @FlutterApi()
 abstract class ExportFlutterApi {
-  void onProgress(int percent);
+  void onSaveStatus(SaveStatus status);
 }
 
 @FlutterApi()
