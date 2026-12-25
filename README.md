@@ -1,0 +1,83 @@
+# Vimp
+
+Vimp is an Android app that adds a business's logo to videos and photos, straight from the phone's Share button. It can also add a short intro and outro scene to videos.
+
+Everything happens on the phone. There is no account, no server and no upload.
+
+> **Status:** in development. There is nothing to install yet. The pictures below show how the app will work, and the [build order](#build-order) shows what comes next.
+
+![An intro scene fades to black, the video plays with a logo in the corner, then an outro scene fades in.](docs/journeys/what-you-get.svg)
+
+## How it works
+
+### Set up your brand once
+
+Add your logo and, if you want, choose an intro and an outro. They are stored on your phone and you can change them at any time.
+
+![Add a logo, choose a 2 to 4 second scene, then tap Done.](docs/journeys/set-up-your-brand.svg)
+
+### Brand a video
+
+Share a video from your gallery, tap the app, then tap **Save & share**. Your logo, intro and outro are already on.
+
+![Pick a video, tap Share, tap Add my brand, tap Save and share, then send the finished video.](docs/journeys/brand-a-video.svg)
+
+### Change it for one video
+
+Move the logo, or switch off the intro, logo or outro. Each change is one tap.
+
+![Tap a dotted box to move the logo, and tap Intro to switch it off.](docs/journeys/change-one-video.svg)
+
+### Brand photos
+
+Photos follow the same steps and get the logo only.
+
+![Pick several photos, share them to the app, and save them all with the logo.](docs/journeys/brand-photos.svg)
+
+### Make an app for a new business
+
+Vimp is white-label. The same code builds a separate app for each business, with its own name, icon and colours.
+
+![One codebase and a set of brand files for each business produce separate apps.](docs/journeys/new-business.svg)
+
+## File rules
+
+These rules keep the finished video looking good.
+
+| | Rule |
+| --- | --- |
+| **Logo file** | PNG with a see-through background, 800 to 4000 px on the longest side, up to 10 MB |
+| **Logo on the video** | Longest side is 18% of the video's shorter side, with a 4% margin and 85% opacity |
+| **Intro and outro** | MP4 or MOV, at least 720p, cut to 2 to 4 seconds in the app |
+
+Scenes are cropped to fill the shape of your video, so keep the important part in the centre.
+
+## How it is built
+
+- **Flutter** draws the screens.
+- **Kotlin and [Media3 Transformer](https://developer.android.com/media/media3/transformer)** create the video, using the phone's own video hardware.
+- **Android 8.0 or later** is the planned minimum.
+
+## Build order
+
+1. [Write the README with animated user journeys](https://github.com/shubhamt619/vimp/issues/1)
+2. [Create the Flutter app and automatic checks](https://github.com/shubhamt619/vimp/issues/2)
+3. [Build a separate app for each business](https://github.com/shubhamt619/vimp/issues/3)
+4. [Receive videos and photos from the Share button](https://github.com/shubhamt619/vimp/issues/4)
+5. [Your brand screen: add and change the logo](https://github.com/shubhamt619/vimp/issues/5)
+6. [Put the logo on a video](https://github.com/shubhamt619/vimp/issues/6)
+7. [Put the logo on photos](https://github.com/shubhamt619/vimp/issues/7)
+8. [Your video screen: everything on, one button](https://github.com/shubhamt619/vimp/issues/8)
+9. [Save to the gallery and share the result](https://github.com/shubhamt619/vimp/issues/9)
+10. [Keep exporting when the app is in the background](https://github.com/shubhamt619/vimp/issues/10)
+11. [Choose intro and outro scenes](https://github.com/shubhamt619/vimp/issues/11)
+12. [Join the intro and outro with fades](https://github.com/shubhamt619/vimp/issues/12)
+13. [Pick the light or dark logo automatically](https://github.com/shubhamt619/vimp/issues/13)
+14. [Brand several videos and photos at once](https://github.com/shubhamt619/vimp/issues/14)
+15. [Handle difficult videos and explain problems simply](https://github.com/shubhamt619/vimp/issues/15)
+16. [Keep the app small and fast](https://github.com/shubhamt619/vimp/issues/16)
+17. [Test on real phones and prepare the first release](https://github.com/shubhamt619/vimp/issues/17)
+
+## Contributing
+
+`main` is the only long-lived branch. Each issue is built on its own short-lived branch and merged back into `main`. To help, comment on an issue before you start so that work is not done twice.
