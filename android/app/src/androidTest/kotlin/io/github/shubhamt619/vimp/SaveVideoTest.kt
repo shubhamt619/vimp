@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeNotNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,8 +117,24 @@ class SaveVideoTest {
         it.check(100, 0.9f, 0.1f, MAROON)
     }
 
+    /** Real HDR video. An emulator without a 10-bit decoder can't open it, so try a phone too. */
     @Test
-    fun joinsAnHdrVideo() = save("blue-hdr.mp4", SceneAnimation.ZOOM) {
+    fun joinsAnHdrVideo() {
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_HEVC, 360, 640).apply {
+            setInteger(
+                MediaFormat.KEY_PROFILE,
+                MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10,
+            )
+        }
+        assumeNotNull(MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format))
+        joinsHdr("blue-hdr.mp4")
+    }
+
+    /** Marked as HDR but with ordinary pictures, so every device can open it and has to convert it. */
+    @Test
+    fun joinsAVideoMarkedAsHdr() = joinsHdr("blue-hdr-8-bit.mp4")
+
+    private fun joinsHdr(video: String) = save(video, SceneAnimation.ZOOM) {
         assertTrue(abs(VideoInfo.of(it).durationMs - 4000) < 150)
         it.check(600, 0.1f, 0.1f, MAROON)
         it.check(3600, 0.1f, 0.1f, MAROON)
