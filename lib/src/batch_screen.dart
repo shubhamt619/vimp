@@ -11,6 +11,7 @@ import 'media_preview.dart';
 import 'native/native.dart';
 import 'native/native_api.g.dart';
 import 'save_status.dart';
+import 'video_player.dart';
 
 /// The videos and photos the user is working on, from choosing to sharing.
 class BatchScreen extends StatefulWidget {
@@ -220,6 +221,14 @@ class _BatchScreenState extends State<BatchScreen> {
                                 : null,
                             onUnreadable: () =>
                                 setState(() => _unreadable.add(item.uri)),
+                          )
+                        : item.kind == MediaKind.video &&
+                              results[_selected].outcome == ExportOutcome.saved
+                        ? VideoPlayer(
+                            key: ValueKey(item.uri),
+                            item: item,
+                            media: widget.native.media,
+                            api: widget.native.player,
                           )
                         : MediaPreview(
                             key: ValueKey(item.uri),

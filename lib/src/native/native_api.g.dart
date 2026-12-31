@@ -769,6 +769,121 @@ class SaveStatus {
   }
 }
 
+/// A finished video that is open in the player.
+class PlayerVideo {
+  PlayerVideo({
+    required this.textureId,
+    required this.width,
+    required this.height,
+    required this.durationMs,
+  });
+
+  int textureId;
+
+  int width;
+
+  int height;
+
+  int durationMs;
+
+  List<Object?> _toList() {
+    return <Object?>[textureId, width, height, durationMs];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlayerVideo decode(Object result) {
+    result as List<Object?>;
+    return PlayerVideo(
+      textureId: result[0]! as int,
+      width: result[1]! as int,
+      height: result[2]! as int,
+      durationMs: result[3]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlayerVideo || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(textureId, other.textureId) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(durationMs, other.durationMs);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlayerVideo(textureId: $textureId, width: $width, height: $height, durationMs: $durationMs)';
+  }
+}
+
+class PlayerStatus {
+  PlayerStatus({
+    required this.playing,
+    required this.positionMs,
+    required this.failed,
+  });
+
+  bool playing;
+
+  int positionMs;
+
+  /// The phone can't play it.
+  bool failed;
+
+  List<Object?> _toList() {
+    return <Object?>[playing, positionMs, failed];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlayerStatus decode(Object result) {
+    result as List<Object?>;
+    return PlayerStatus(
+      playing: result[0]! as bool,
+      positionMs: result[1]! as int,
+      failed: result[2]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlayerStatus || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(playing, other.playing) &&
+        _deepEquals(positionMs, other.positionMs) &&
+        _deepEquals(failed, other.failed);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlayerStatus(playing: $playing, positionMs: $positionMs, failed: $failed)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -836,6 +951,12 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is SaveStatus) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
+    } else if (value is PlayerVideo) {
+      buffer.putUint8(149);
+      writeValue(buffer, value.encode());
+    } else if (value is PlayerStatus) {
+      buffer.putUint8(150);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -893,6 +1014,10 @@ class _PigeonCodec extends StandardMessageCodec {
         return SaveCheck.decode(readValue(buffer)!);
       case 148:
         return SaveStatus.decode(readValue(buffer)!);
+      case 149:
+        return PlayerVideo.decode(readValue(buffer)!);
+      case 150:
+        return PlayerStatus.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -1233,6 +1358,157 @@ class ExportHostApi {
       pigeonVar_channelName,
       isNullValid: true,
     );
+  }
+}
+
+/// Plays one video at a time.
+class PlayerHostApi {
+  /// Constructor for [PlayerHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  PlayerHostApi({
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) : pigeonVar_binaryMessenger = binaryMessenger,
+       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+           ? '.$messageChannelSuffix'
+           : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Gets ready to play, or returns null if the video can't be read.
+  Future<PlayerVideo?> openVideo(String uri) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.openVideo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[uri],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as PlayerVideo?;
+  }
+
+  Future<void> play() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.play$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> pause() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.pause$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> seekTo(int positionMs) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.seekTo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[positionMs],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> closeVideo() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.closeVideo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+}
+
+abstract class PlayerFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  void onPlayerStatus(PlayerStatus status);
+
+  static void setUp(
+    PlayerFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty
+        ? '.$messageChannelSuffix'
+        : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.vimp.PlayerFlutterApi.onPlayerStatus$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final PlayerStatus arg_status = args[0]! as PlayerStatus;
+          try {
+            api.onPlayerStatus(arg_status);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
   }
 }
 

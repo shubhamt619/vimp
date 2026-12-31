@@ -18,7 +18,9 @@ The first time, Vimp asks for your logo. Then you choose a colour, a logo size, 
 
 ### Brand a video
 
-Share a video from your gallery, tap **Vimp**, then tap **Save & share**. Your logo, intro and outro are already on.
+Share a video from your gallery, tap **Vimp**, then tap **Save & share**. Your logo, intro and outro are already on. You can play the finished video before you send it.
+
+To do several at once, select them in your gallery first. They all get the same logo, intro and outro.
 
 ![Pick a video, tap Share, tap Vimp, tap Save and share, then send the finished video.](docs/journeys/brand-a-video.svg)
 

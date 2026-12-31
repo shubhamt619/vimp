@@ -25,7 +25,7 @@ void main() {
     expect(export.shared!.single.uri, 'content://gallery/0');
 
     await tapText(tester, 'Done');
-    expect(find.text('Choose a video or photo'), findsOneWidget);
+    expect(find.text('Choose videos or photos'), findsOneWidget);
     expect(export.status, isNull);
   });
 

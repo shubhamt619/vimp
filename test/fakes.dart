@@ -128,6 +128,43 @@ class FakeBrand extends BrandHostApi {
   Future<void> setChoices(Choices choices) async => this.choices = choices;
 }
 
+class FakePlayer extends PlayerHostApi {
+  bool readable = true;
+  final calls = <String>[];
+
+  @override
+  Future<PlayerVideo?> openVideo(String uri) async {
+    calls.add('open $uri');
+    if (!readable) return null;
+    return PlayerVideo(textureId: 1, width: 9, height: 16, durationMs: 10000);
+  }
+
+  @override
+  Future<void> play() async => calls.add('play');
+
+  @override
+  Future<void> pause() async => calls.add('pause');
+
+  @override
+  Future<void> seekTo(int positionMs) async => calls.add('seek $positionMs');
+
+  @override
+  Future<void> closeVideo() async => calls.add('close');
+
+  Future<void> report(
+    WidgetTester tester, {
+    bool playing = false,
+    int positionMs = 0,
+    bool failed = false,
+  }) => _send(
+    tester,
+    'PlayerFlutterApi.onPlayerStatus',
+    PlayerFlutterApi.pigeonChannelCodec.encodeMessage(<Object?>[
+      PlayerStatus(playing: playing, positionMs: positionMs, failed: failed),
+    ]),
+  );
+}
+
 /// Each export waits until the test calls [finish].
 class FakeExport extends ExportHostApi {
   /// What the phone says about the save that is running or finished.
@@ -208,6 +245,7 @@ Future<void> open(
   FakeMedia media, {
   FakeBrand? brand,
   FakeExport? export,
+  FakePlayer? player,
 }) async {
   await tester.pumpWidget(
     VimpApp(
@@ -215,6 +253,7 @@ Future<void> open(
         media: media,
         brand: brand ?? FakeBrand(),
         export: export ?? FakeExport(),
+        player: player ?? FakePlayer(),
       ),
     ),
   );

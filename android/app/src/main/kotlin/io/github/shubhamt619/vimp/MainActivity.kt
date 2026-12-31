@@ -22,12 +22,17 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostApi {
+class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostApi, PlayerHostApi {
     private val scope = MainScope()
     private val previewReaders = Dispatchers.IO.limitedParallelism(2)
     private var shareApi: ShareFlutterApi? = null
     private var initialShare: MediaBatch? = null
     private var exportApi: ExportFlutterApi? = null
+    private var playerApi: PlayerFlutterApi? = null
+    private var player: VideoPlayer? = null
+
+    /** Goes up with each close, so that a video closed while it opens stays closed. */
+    private var closedVideos = 0
     private var pendingPick: CompletableDeferred<List<Uri>>? = null
     private var pendingPermission: CompletableDeferred<Boolean>? = null
     private val logos by lazy { BrandLogos(applicationContext) }
@@ -50,8 +55,10 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostAp
         MediaHostApi.setUp(messenger, this)
         BrandHostApi.setUp(messenger, this)
         ExportHostApi.setUp(messenger, this)
+        PlayerHostApi.setUp(messenger, this)
         shareApi = ShareFlutterApi(messenger)
         exportApi = ExportFlutterApi(messenger)
+        playerApi = PlayerFlutterApi(messenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -59,8 +66,11 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostAp
         MediaHostApi.setUp(messenger, null)
         BrandHostApi.setUp(messenger, null)
         ExportHostApi.setUp(messenger, null)
+        PlayerHostApi.setUp(messenger, null)
+        closeVideo()
         shareApi = null
         exportApi = null
+        playerApi = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -82,6 +92,12 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostAp
         super.onStart()
         Saves.appVisible = true
         notifications.removeResult()
+    }
+
+    /** Also when the share list opens on top. */
+    override fun onPause() {
+        player?.pause()
+        super.onPause()
     }
 
     override fun onStop() {
@@ -141,6 +157,57 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostAp
     override fun cancelSave() = Saves.cancel(this)
 
     override fun clearSave() = Saves.clear()
+
+    override suspend fun openVideo(uri: String): PlayerVideo? {
+        closeVideo()
+        val closed = closedVideos
+        val video = Uri.parse(uri)
+        val info = try {
+            withContext(Dispatchers.IO) { readVideo(applicationContext, video, VideoInfo::of) }
+        } catch (error: UnreadableVideo) {
+            Log.w(TAG, "Video can't be played", error)
+            return null
+        }
+        if (closed != closedVideos) return null
+        val textures = checkNotNull(flutterEngine).renderer
+        val opened = VideoPlayer(applicationContext, textures, video, scope, ::showPlayer)
+        player = opened
+        return PlayerVideo(
+            textureId = opened.textureId,
+            width = info.width.toLong(),
+            height = info.height.toLong(),
+            durationMs = info.durationMs,
+        )
+    }
+
+    override fun play() {
+        player?.play()
+    }
+
+    override fun pause() {
+        player?.pause()
+    }
+
+    override fun seekTo(positionMs: Long) {
+        player?.seekTo(positionMs)
+    }
+
+    override fun closeVideo() {
+        closedVideos++
+        player?.release()
+        player = null
+    }
+
+    private fun showPlayer(status: PlayerStatus) {
+        scope.launch {
+            try {
+                playerApi?.onPlayerStatus(status)
+            } catch (error: FlutterError) {
+                // The user has just left the video.
+                Log.w(TAG, "Player status not delivered", error)
+            }
+        }
+    }
 
     /** Asks once, when it first makes sense. The save doesn't wait for the answer. */
     private fun askForNotifications() {

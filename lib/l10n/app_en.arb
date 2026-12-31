@@ -8,11 +8,11 @@
   "@startHeadline": {
     "description": "The large heading on the first screen."
   },
-  "startHelp": "In your gallery, pick a video or photo. Tap Share, then tap Vimp.",
+  "startHelp": "In your gallery, pick one or more videos or photos. Tap Share, then tap Vimp.",
   "@startHelp": {
     "description": "Explains the usual way to start."
   },
-  "chooseMedia": "Choose a video or photo",
+  "chooseMedia": "Choose videos or photos",
   "@chooseMedia": {
     "description": "Button that opens the phone's picker."
   },
@@ -308,6 +308,22 @@
         "type": "int"
       }
     }
+  },
+  "play": "Play",
+  "@play": {
+    "description": "Read aloud for the button that plays the finished video."
+  },
+  "pause": "Pause",
+  "@pause": {
+    "description": "Read aloud for the button that pauses the finished video."
+  },
+  "position": "Position in the video",
+  "@position": {
+    "description": "Read aloud for the slider under the finished video."
+  },
+  "cantPlay": "Vimp can't play this video here, but it's saved in your gallery.",
+  "@cantPlay": {
+    "description": "Shown when the finished video doesn't play."
   },
   "shareNow": "Share now",
   "@shareNow": {

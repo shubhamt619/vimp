@@ -76,7 +76,7 @@ void main() {
     tester,
   ) async {
     await open(tester, FakeMedia(picked: batchOf([MediaKind.photo])));
-    await tester.tap(find.text('Choose a video or photo'));
+    await tester.tap(find.text('Choose videos or photos'));
     await tester.pumpAndSettle();
     expect(find.text('Your photo'), findsOneWidget);
 

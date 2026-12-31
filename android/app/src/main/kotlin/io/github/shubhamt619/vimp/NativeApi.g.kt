@@ -907,6 +907,105 @@ data class SaveStatus (
     return "SaveStatus(items=$items, results=$results, percent=$percent, running=$running)"
   }
 }
+
+/**
+ * A finished video that is open in the player.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class PlayerVideo (
+  val textureId: Long,
+  val width: Long,
+  val height: Long,
+  val durationMs: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PlayerVideo {
+      val textureId = pigeonVar_list[0] as Long
+      val width = pigeonVar_list[1] as Long
+      val height = pigeonVar_list[2] as Long
+      val durationMs = pigeonVar_list[3] as Long
+      return PlayerVideo(textureId, width, height, durationMs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      textureId,
+      width,
+      height,
+      durationMs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PlayerVideo
+    return NativeApiPigeonUtils.deepEquals(this.textureId, other.textureId) && NativeApiPigeonUtils.deepEquals(this.width, other.width) && NativeApiPigeonUtils.deepEquals(this.height, other.height) && NativeApiPigeonUtils.deepEquals(this.durationMs, other.durationMs)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.textureId)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.durationMs)
+    return result
+  }
+  override fun toString(): String {
+    return "PlayerVideo(textureId=$textureId, width=$width, height=$height, durationMs=$durationMs)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class PlayerStatus (
+  val playing: Boolean,
+  val positionMs: Long,
+  /** The phone can't play it. */
+  val failed: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PlayerStatus {
+      val playing = pigeonVar_list[0] as Boolean
+      val positionMs = pigeonVar_list[1] as Long
+      val failed = pigeonVar_list[2] as Boolean
+      return PlayerStatus(playing, positionMs, failed)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      playing,
+      positionMs,
+      failed,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PlayerStatus
+    return NativeApiPigeonUtils.deepEquals(this.playing, other.playing) && NativeApiPigeonUtils.deepEquals(this.positionMs, other.positionMs) && NativeApiPigeonUtils.deepEquals(this.failed, other.failed)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.playing)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.positionMs)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.failed)
+    return result
+  }
+  override fun toString(): String {
+    return "PlayerStatus(playing=$playing, positionMs=$positionMs, failed=$failed)"
+  }
+}
 private open class NativeApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -1010,6 +1109,16 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
           SaveStatus.fromList(it)
         }
       }
+      149.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlayerVideo.fromList(it)
+        }
+      }
+      150.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlayerStatus.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -1093,6 +1202,14 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
       }
       is SaveStatus -> {
         stream.write(148)
+        writeValue(stream, value.toList())
+      }
+      is PlayerVideo -> {
+        stream.write(149)
+        writeValue(stream, value.toList())
+      }
+      is PlayerStatus -> {
+        stream.write(150)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1431,6 +1548,144 @@ interface ExportHostApi {
         } else {
           channel.setMessageHandler(null)
         }
+      }
+    }
+  }
+}
+/**
+ * Plays one video at a time.
+ *
+ * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ */
+interface PlayerHostApi {
+  /** Gets ready to play, or returns null if the video can't be read. */
+  suspend fun openVideo(uri: String): PlayerVideo?
+  fun play()
+  fun pause()
+  fun seekTo(positionMs: Long)
+  fun closeVideo()
+
+  companion object {
+    /** The codec used by PlayerHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeApiPigeonCodec()
+    }
+    /** Sets up an instance of `PlayerHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: PlayerHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.openVideo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val uriArg = args[0] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.openVideo(uriArg))
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.play$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.play()
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.pause$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.pause()
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.seekTo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val positionMsArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              api.seekTo(positionMsArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.closeVideo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.closeVideo()
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated class from Pigeon that represents Flutter messages that can be called from Kotlin. */
+class PlayerFlutterApi(private val binaryMessenger: BinaryMessenger, private val messageChannelSuffix: String = "") {
+  companion object {
+    /** The codec used by PlayerFlutterApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeApiPigeonCodec()
+    }
+  }
+  suspend fun onPlayerStatus(statusArg: PlayerStatus)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.vimp.PlayerFlutterApi.onPlayerStatus$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(statusArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(NativeApiPigeonUtils.createConnectionError(channelName))
+        } 
       }
     }
   }

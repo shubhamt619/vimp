@@ -269,6 +269,52 @@ abstract class ExportHostApi {
   void shareSaved(List<MediaItem> items);
 }
 
+/// A finished video that is open in the player.
+class PlayerVideo {
+  PlayerVideo({
+    required this.textureId,
+    required this.width,
+    required this.height,
+    required this.durationMs,
+  });
+
+  final int textureId;
+  final int width;
+  final int height;
+  final int durationMs;
+}
+
+class PlayerStatus {
+  PlayerStatus({
+    required this.playing,
+    required this.positionMs,
+    required this.failed,
+  });
+
+  final bool playing;
+  final int positionMs;
+
+  /// The phone can't play it.
+  final bool failed;
+}
+
+/// Plays one video at a time.
+@HostApi()
+abstract class PlayerHostApi {
+  /// Gets ready to play, or returns null if the video can't be read.
+  @async
+  PlayerVideo? openVideo(String uri);
+  void play();
+  void pause();
+  void seekTo(int positionMs);
+  void closeVideo();
+}
+
+@FlutterApi()
+abstract class PlayerFlutterApi {
+  void onPlayerStatus(PlayerStatus status);
+}
+
 @FlutterApi()
 abstract class ExportFlutterApi {
   void onSaveStatus(SaveStatus status);

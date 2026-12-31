@@ -94,6 +94,9 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           (yes || true) | "$tools/sdkmanager" emulator platform-tools "$IMAGE" > /dev/null
+          # The two tools don't agree on where this is unless it is set.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --name test --package "$IMAGE"
           nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect -memory 3072 > /tmp/emulator.log 2>&1 &
@@ -105,7 +108,7 @@ jobs:
       - if: failure()
         run: |
           tail -20 /tmp/emulator.log
-          "$ANDROID_HOME/platform-tools/adb" logcat -d | grep -E 'Vimp|TestRunner|Media3|AndroidRuntime' | tail -200
+          timeout 30 "$ANDROID_HOME/platform-tools/adb" logcat -d | grep -E 'Vimp|TestRunner|Media3|AndroidRuntime' | tail -200
 
   release:
     name: Release APKs and size
