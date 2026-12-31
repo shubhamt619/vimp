@@ -62,7 +62,6 @@ class SaveService : Service() {
             val videos = VideoExporter(
                 applicationContext,
                 logos,
-                BrandScenes(applicationContext),
                 gallery,
             )
             val photos = PhotoExporter(applicationContext, logos, gallery)
@@ -71,7 +70,7 @@ class SaveService : Service() {
                 when {
                     !exists(uri) -> ExportResult(ExportOutcome.MISSING)
                     item.kind == MediaKind.VIDEO -> videos.export(uri, request.choices, onProgress)
-                    else -> photos.export(uri, request.choices.placement)
+                    else -> photos.export(uri, request.choices)
                 }
             }
         } finally {

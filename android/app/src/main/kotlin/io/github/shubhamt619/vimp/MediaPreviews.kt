@@ -15,16 +15,19 @@ class MediaPreviews(private val context: Context) {
     /** Also says where the logo would go, using the same rules as the finished file. */
     fun loadWithLogo(uri: Uri, kind: MediaKind, maxSize: Int, logos: LogoPair?): LogoPreview {
         val picture = picture(uri, kind, maxSize)
-        val spots = LogoPlacement.entries.mapNotNull { placement ->
-            val logo = logos?.on(picture, placement) ?: return@mapNotNull null
-            PreviewSpot(
-                placement = placement,
-                logo = logo.slot,
-                left = logo.spot.left.toLong(),
-                top = logo.spot.top.toLong(),
-                width = logo.spot.width.toLong(),
-                height = logo.spot.height.toLong(),
-            )
+        val spots = if (logos == null) emptyList() else LogoSize.entries.flatMap { size ->
+            LogoPlacement.entries.map { placement ->
+                val logo = logos.on(picture, placement, size)
+                PreviewSpot(
+                    placement = placement,
+                    size = size,
+                    logo = logo.slot,
+                    left = logo.spot.left.toLong(),
+                    top = logo.spot.top.toLong(),
+                    width = logo.spot.width.toLong(),
+                    height = logo.spot.height.toLong(),
+                )
+            }
         }
         return LogoPreview(
             picture = jpeg(picture),
@@ -46,12 +49,6 @@ class MediaPreviews(private val context: Context) {
     private fun jpeg(picture: Bitmap): ByteArray = ByteArrayOutputStream().use {
         picture.compress(Bitmap.CompressFormat.JPEG, 85, it)
         it.toByteArray()
-    }
-
-    /** A small picture from the nearest place in a video that opens quickly. */
-    fun frame(uri: Uri, timeMs: Long, maxSize: Int): ByteArray = readVideo(context, uri) {
-        val frame = it.getFrameAtTime(timeMs * 1000) ?: throw UnreadableVideo("No picture there")
-        jpeg(shrink(frame, maxSize))
     }
 
     private fun videoFrame(uri: Uri): Bitmap = readVideo(context, uri) {

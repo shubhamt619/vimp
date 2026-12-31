@@ -33,6 +33,42 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a size button resizes the logo and the dotted boxes', (
+    tester,
+  ) async {
+    final brand = FakeBrand();
+    final export = FakeExport();
+    await open(
+      tester,
+      FakeMedia(shared: batchOf([MediaKind.video])),
+      brand: brand,
+      export: export,
+    );
+    final boxes = find.byWidgetPredicate(
+      (widget) => '${(widget is CustomPaint) ? widget.painter : null}'.contains(
+        '_DottedBox',
+      ),
+    );
+    final logo = find.byType(Image).last;
+    final before = tester.getSize(logo).width;
+    expect(boxes, findsNWidgets(4));
+    for (final (label, times, size) in [
+      ('2x', 2, LogoSize.x2),
+      ('2.5x', 2.5, LogoSize.x2Half),
+      ('4x', 4, LogoSize.x4),
+      ('1x', 1, LogoSize.x1),
+    ]) {
+      await tapText(tester, label);
+      expect(brand.choices.size, size);
+      expect(tester.getSize(logo).width, closeTo(before * times, 1));
+      expect(tester.getSize(boxes.first).width, closeTo(before * times, 1));
+    }
+
+    await tapText(tester, '4x');
+    await tapText(tester, 'Save & share');
+    expect(export.choices.single.size, LogoSize.x4);
+  });
+
   testWidgets('starts where the logo was put last time', (tester) async {
     final export = FakeExport();
     await open(
@@ -71,6 +107,7 @@ void main() {
     addTearDown(tester.view.reset);
     final semantics = tester.ensureSemantics();
     await open(tester, FakeMedia(shared: batchOf([MediaKind.video])));
+    await tapText(tester, '4x');
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     final boxes = [

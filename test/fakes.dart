@@ -44,65 +44,68 @@ class FakeMedia extends MediaHostApi {
       width: width,
       height: height,
       spots: [
-        for (final (placement, left, top) in [
-          (LogoPlacement.topLeft, 0.04, 0.04),
-          (LogoPlacement.topRight, 0.78, 0.04),
-          (LogoPlacement.bottomLeft, 0.04, 0.8),
-          (LogoPlacement.bottomCentre, 0.41, 0.8),
-          (LogoPlacement.bottomRight, 0.78, 0.8),
+        for (final (size, times) in [
+          (LogoSize.x1, 1),
+          (LogoSize.x2, 2),
+          (LogoSize.x2Half, 2.5),
+          (LogoSize.x4, 4),
         ])
-          PreviewSpot(
-            placement: placement,
-            logo: placement == LogoPlacement.topLeft
-                ? LogoSlot.lightVideos
-                : LogoSlot.main,
-            left: (width * left).round(),
-            top: (height * top).round(),
-            width: (width * 0.18).round(),
-            height: (width * 0.18).round(),
-          ),
+          for (final (placement, x, y) in [
+            (LogoPlacement.topLeft, 0, 0),
+            (LogoPlacement.topRight, 1, 0),
+            (LogoPlacement.bottomLeft, 0, 1),
+            (LogoPlacement.bottomCentre, 0.5, 1),
+            (LogoPlacement.bottomRight, 1, 1),
+          ])
+            PreviewSpot(
+              placement: placement,
+              size: size,
+              logo: placement == LogoPlacement.topLeft
+                  ? LogoSlot.lightVideos
+                  : LogoSlot.main,
+              left: (width * (0.04 + x * (0.92 - 0.18 * times))).round(),
+              top: (width * 0.04 + y * (height - width * (0.08 + 0.18 * times)))
+                  .round(),
+              width: (width * 0.18 * times).round(),
+              height: (width * 0.18 * times).round(),
+            ),
       ],
     );
   }
 }
 
+SceneStyle sceneStyle() => SceneStyle(
+  colour: SceneColour.maroon,
+  logoSize: SceneLogoSize.x2,
+  animation: SceneAnimation.pop,
+  seconds: 3,
+);
+
 class FakeBrand extends BrandHostApi {
   FakeBrand({
     bool hasLogo = true,
-    bool hasScenes = false,
+    bool hasScene = true,
     LogoPlacement placement = LogoPlacement.bottomRight,
   }) : choices = Choices(
          placement: placement,
+         size: LogoSize.x1,
          logo: true,
          intro: true,
          outro: true,
+         scene: hasScene ? sceneStyle() : null,
        ),
-       scenes = {
-         if (hasScenes)
-           for (final slot in SceneSlot.values) slot: 3000,
-       },
        _logos = {if (hasLogo) LogoSlot.main: onePixel};
 
   final Map<LogoSlot, Uint8List> _logos;
-
-  /// The length of each scene, in milliseconds.
-  final Map<SceneSlot, int> scenes;
 
   Choices choices;
 
   /// What is wrong with the next logo picked.
   LogoProblem? problem;
 
-  Scene? _scene(SceneSlot slot) => switch (scenes[slot]) {
-    null => null,
-    final length => Scene(picture: onePixel, durationMs: length),
-  };
-
   Brand get brand => Brand(
     logo: _logos[LogoSlot.main],
     lightVideoLogo: _logos[LogoSlot.lightVideos],
-    intro: _scene(SceneSlot.intro),
-    outro: _scene(SceneSlot.outro),
     choices: choices,
   );
 
@@ -123,63 +126,6 @@ class FakeBrand extends BrandHostApi {
 
   @override
   Future<void> setChoices(Choices choices) async => this.choices = choices;
-}
-
-class FakeScenes extends SceneHostApi {
-  FakeScenes(this._brand, {this.durationMs = 10000, this.problem});
-
-  final FakeBrand _brand;
-  final int durationMs;
-  SceneProblem? problem;
-  final played = <(int, int)>[];
-  final saved = <(SceneSlot, int, int)>[];
-  bool open = false;
-
-  @override
-  Future<ScenePick?> pickScene() async => problem == null
-      ? ScenePick(
-          source: SceneSource(
-            uri: 'content://media/scene',
-            durationMs: durationMs,
-            width: 1080,
-            height: 1920,
-          ),
-        )
-      : ScenePick(problem: problem);
-
-  @override
-  Future<Uint8List?> loadFrame(String uri, int timeMs) async => onePixel;
-
-  @override
-  Future<int> openPlayer(String uri) async {
-    open = true;
-    return 1;
-  }
-
-  @override
-  Future<void> playPart(int startMs, int lengthMs) async =>
-      played.add((startMs, lengthMs));
-
-  @override
-  Future<void> closePlayer() async => open = false;
-
-  @override
-  Future<Brand> saveScene(
-    SceneSlot slot,
-    String uri,
-    int startMs,
-    int lengthMs,
-  ) async {
-    saved.add((slot, startMs, lengthMs));
-    _brand.scenes[slot] = lengthMs;
-    return _brand.brand;
-  }
-
-  @override
-  Future<Brand> removeScene(SceneSlot slot) async {
-    _brand.scenes.remove(slot);
-    return _brand.brand;
-  }
 }
 
 /// Each export waits until the test calls [finish].
@@ -261,16 +207,13 @@ Future<void> open(
   WidgetTester tester,
   FakeMedia media, {
   FakeBrand? brand,
-  FakeScenes? scenes,
   FakeExport? export,
 }) async {
-  final fakeBrand = brand ?? FakeBrand();
   await tester.pumpWidget(
     VimpApp(
       native: Native(
         media: media,
-        brand: fakeBrand,
-        scenes: scenes ?? FakeScenes(fakeBrand),
+        brand: brand ?? FakeBrand(),
         export: export ?? FakeExport(),
       ),
     ),

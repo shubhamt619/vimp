@@ -118,7 +118,7 @@
   },
   "changeLogo": "Change",
   "@changeLogo": {
-    "description": "Button that replaces a logo."
+    "description": "Button that replaces a logo, or changes the intro and outro."
   },
   "removeLogo": "Remove",
   "@removeLogo": {
@@ -158,99 +158,111 @@
   },
   "logoFailed": "That wasn't saved. Try again.",
   "@logoFailed": {
-    "description": "Storing or removing a logo or scene went wrong."
+    "description": "Storing or removing a logo went wrong."
   },
   "intro": "Intro",
   "@intro": {
-    "description": "Heading and switch for the scene before the video."
+    "description": "Button that adds the clip before the video."
   },
   "outro": "Outro",
   "@outro": {
-    "description": "Heading and switch for the scene after the video."
+    "description": "Button that adds the clip after the video."
   },
-  "addIntro": "Add an intro",
-  "@addIntro": {
-    "description": "Button that picks a video for the intro."
+  "next": "Next",
+  "@next": {
+    "description": "Button that goes to the next step of the first set-up."
   },
-  "addOutro": "Add an outro",
-  "@addOutro": {
-    "description": "Button that picks a video for the outro."
+  "introAndOutro": "Intro and outro",
+  "@introAndOutro": {
+    "description": "Title of the screen for the intro and outro, and its heading on the brand screen."
   },
-  "sceneOptional": "Optional, 2 to 4 seconds",
-  "@sceneOptional": {
-    "description": "Shown until an intro or outro is added."
+  "scenesNotSetUp": "A short clip with your logo, before and after your videos.",
+  "@scenesNotSetUp": {
+    "description": "Shown until the intro and outro are set up."
   },
-  "seconds": "{count, plural, =1{1 second} other{{count} seconds}}",
-  "@seconds": {
-    "description": "The length of a scene, or where it starts.",
+  "scenesInUse": "{scenes, select, both{Before and after your videos} intro{Before your videos} outro{After your videos} other{Off}}, {seconds, plural, =1{1 second} other{{seconds} seconds}}",
+  "@scenesInUse": {
+    "description": "Where the intro and outro are used, and their length.",
     "placeholders": {
-      "count": {
+      "scenes": {
+        "type": "String"
+      },
+      "seconds": {
         "type": "int"
       }
     }
   },
-  "sceneNotMp4": "That video isn't an MP4 or MOV file. Choose another one.",
-  "@sceneNotMp4": {
-    "description": "Scene refused."
+  "setUp": "Set up",
+  "@setUp": {
+    "description": "Button that opens the intro and outro screen for the first time."
   },
-  "sceneTooSmall": "That video would look blurred. Choose one that is 720p or better.",
-  "@sceneTooSmall": {
-    "description": "Scene refused."
+  "sceneColour": "Colour",
+  "@sceneColour": {
+    "description": "Label for the background colours of the intro and outro."
   },
-  "sceneTooShort": "That video is too short. Choose one of at least 2 seconds.",
-  "@sceneTooShort": {
-    "description": "Scene refused."
-  },
-  "sceneUnreadable": "Your phone can't open that video. Choose another one.",
-  "@sceneUnreadable": {
-    "description": "Scene refused."
-  },
-  "chooseScene": "{slot, select, intro{Choose your intro} other{Choose your outro}}",
-  "@chooseScene": {
-    "description": "Title of the screen for choosing part of a video.",
+  "colourName": "{colour, select, black{Black} white{White} maroon{Maroon} other{Gold}}",
+  "@colourName": {
+    "description": "Read aloud for each background colour.",
     "placeholders": {
-      "slot": {
+      "colour": {
         "type": "String"
       }
     }
   },
-  "dragScene": "Drag the pictures to choose the part you like.",
-  "@dragScene": {
-    "description": "Shown under the strip of pictures."
+  "logoSize": "Logo size",
+  "@logoSize": {
+    "description": "Label for the logo size buttons."
   },
-  "sceneStart": "Start of the scene",
-  "@sceneStart": {
-    "description": "Read aloud for the strip of pictures."
+  "times": "{size}x",
+  "@times": {
+    "description": "A logo size, such as 2.5x.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
   },
-  "useScene": "Use these {count} seconds",
-  "@useScene": {
-    "description": "Button that stores the chosen part.",
+  "logoOnVideos": "Logo on videos",
+  "@logoOnVideos": {
+    "description": "Read aloud for the switch that leaves the logo out."
+  },
+  "animation": "Animation",
+  "@animation": {
+    "description": "Label for the list of animations."
+  },
+  "animationName": "{animation, select, fade{Fade in} zoom{Slow zoom} slideUp{Slide up} slideAcross{Slide across} other{Pop}}",
+  "@animationName": {
+    "description": "An animation in the list.",
+    "placeholders": {
+      "animation": {
+        "type": "String"
+      }
+    }
+  },
+  "length": "Length",
+  "@length": {
+    "description": "Label for the length of the intro and outro."
+  },
+  "shortSeconds": "{count} sec",
+  "@shortSeconds": {
+    "description": "A length, on a small button.",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "savingScene": "Saving…",
-  "@savingScene": {
-    "description": "Shown on the button while the scene is stored."
+  "useAs": "Use as",
+  "@useAs": {
+    "description": "Label for the Intro and Outro buttons."
   },
-  "sceneFailed": "That part wasn't saved. Try again.",
-  "@sceneFailed": {
-    "description": "Storing a scene went wrong."
+  "playAgain": "Play again",
+  "@playAgain": {
+    "description": "Label for the button on the preview of the intro and outro."
   },
   "everythingOff": "Everything is off, so there is nothing to add.",
   "@everythingOff": {
     "description": "Shown when the save button is disabled."
-  },
-  "order": "{scenes, select, both{Order: intro, your video, outro} intro{Order: intro, your video} outro{Order: your video, outro} other{Your video only}}",
-  "@order": {
-    "description": "Read aloud for the strip that shows the order.",
-    "placeholders": {
-      "scenes": {
-        "type": "String"
-      }
-    }
   },
   "moveLogo": "Tap a dotted box to move your logo.",
   "@moveLogo": {

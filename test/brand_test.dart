@@ -5,18 +5,22 @@ import 'package:vimp/src/native/native_api.g.dart';
 import 'fakes.dart';
 
 void main() {
-  testWidgets('a video shared before there is a logo waits for one', (
+  testWidgets('the first video waits for a logo, then an intro and outro', (
     tester,
   ) async {
+    final brand = FakeBrand(hasLogo: false, hasScene: false);
     await open(
       tester,
       FakeMedia(shared: batchOf([MediaKind.video])),
-      brand: FakeBrand(hasLogo: false),
+      brand: brand,
     );
     expect(find.text('Your brand'), findsOneWidget);
 
     await tapText(tester, 'Add logo');
+    await tapText(tester, 'Next');
+    expect(find.text('Use as'), findsOneWidget);
     await tapText(tester, 'Done');
+    expect(brand.choices.scene!.colour, SceneColour.black);
     expect(find.text('Your video'), findsOneWidget);
     expect(find.text('Save & share'), findsOneWidget);
   });
@@ -69,7 +73,7 @@ void main() {
     await open(tester, FakeMedia());
     await tapText(tester, 'Your brand');
     await tapText(tester, 'Add a darker logo');
-    expect(find.text('Change'), findsNWidgets(2));
+    expect(find.text('Change'), findsNWidgets(3));
 
     await tester.ensureVisible(find.text('Remove').last);
     await tester.pumpAndSettle();

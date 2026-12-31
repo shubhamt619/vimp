@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import 'brand_switches.dart';
+import 'choices.dart';
 import 'logo_placer.dart';
 import 'look.dart';
 import 'media_preview.dart';
@@ -319,29 +319,60 @@ class _BatchScreenState extends State<BatchScreen> {
     final hasVideo = _items.any((item) => item.kind == MediaKind.video);
     final hasPhoto = _items.any((item) => item.kind == MediaKind.photo);
     // Photos always get the logo, so there is something to do for them.
-    final canSave = hasPhoto || brand.changesVideos;
+    final canSave = hasPhoto || brand.choices.changesVideos;
     final hint = !canSave
         ? strings.everythingOff
         : (brand.choices.logo || photo) && !_unreadable.contains(item.uri)
         ? strings.moveLogo
         : null;
+    final choices = brand.choices;
+    void choose(Choices choices) {
+      if (!_starting) widget.onChoose(choices);
+    }
+
     return [
       if (hint != null) ...[
         Text(hint, style: quiet),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
       ],
-      if (hasVideo) ...[
-        if (_items.length == 1) ...[
-          OrderStrip(brand: brand, item: item, media: widget.native.media),
-          const SizedBox(height: 10),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              hasVideo ? strings.mainLogo : strings.logoSize,
+              style: text.bodyLarge,
+            ),
+          ),
+          // Photos always get the logo.
+          if (hasVideo)
+            Semantics(
+              label: strings.logoOnVideos,
+              child: Switch(
+                value: choices.logo,
+                activeThumbColor: Look.signal,
+                activeTrackColor: Look.ink,
+                onChanged: (on) => choose(choices.copyWith(logo: on)),
+              ),
+            ),
         ],
-        BrandSwitches(
-          brand: brand,
-          onChoose: widget.onChoose,
-          onSetUp: widget.onEditBrand,
+      ),
+      if (choices.logo || photo) ...[
+        const SizedBox(height: 6),
+        ChoiceRow(
+          options: {
+            for (final (size, times) in const [
+              (LogoSize.x1, '1'),
+              (LogoSize.x2, '2'),
+              (LogoSize.x2Half, '2.5'),
+              (LogoSize.x4, '4'),
+            ])
+              size: strings.times(times),
+          },
+          selected: choices.size,
+          onSelect: (size) => choose(choices.copyWith(size: size)),
         ),
-        const SizedBox(height: 14),
       ],
+      const SizedBox(height: 16),
       FilledButton(
         onPressed: canSave && !_starting ? _save : null,
         child: Text(strings.save),

@@ -12,6 +12,7 @@ import androidx.media3.effect.StaticOverlaySettings
 class LogoOverlay(
     private val logo: Bitmap,
     private val placement: LogoPlacement,
+    private val size: LogoSize,
 ) : BitmapOverlay() {
     private lateinit var sized: Bitmap
     private lateinit var settings: OverlaySettings
@@ -24,6 +25,7 @@ class LogoOverlay(
             logo.width,
             logo.height,
             placement,
+            size,
         )
         sized = logo.scaledTo(spot.width, spot.height)
         // Media3 measures from the middle of the frame, from -1 to 1, with up as positive.
