@@ -32,76 +32,66 @@ class MediaBatch {
 
 /// The user's logos, as PNG pictures to show on screen. They are null until added.
 class Brand {
-  Brand({
-    this.logo,
-    this.lightVideoLogo,
-    this.intro,
-    this.outro,
-    required this.choices,
-  });
+  Brand({this.logo, this.lightVideoLogo, required this.choices});
 
   final Uint8List? logo;
 
   /// Used where a video is light. Without it, [logo] is used everywhere.
   final Uint8List? lightVideoLogo;
 
-  final Scene? intro;
-  final Scene? outro;
   final Choices choices;
 }
 
-/// A short video played before or after the user's video.
-class Scene {
-  Scene({required this.picture, required this.durationMs});
-
-  /// A JPEG of its first picture.
-  final Uint8List picture;
-  final int durationMs;
-}
-
-/// What the user last chose to add to a video. An intro or outro that is
-/// switched on but not set up is left out. Photos always get the logo.
+/// What the user last chose to add to a video. Photos always get the logo, and
+/// never an intro or outro.
 class Choices {
   Choices({
     required this.placement,
+    required this.size,
     required this.logo,
     required this.intro,
     required this.outro,
+    this.scene,
   });
 
   final LogoPlacement placement;
+  final LogoSize size;
   final bool logo;
   final bool intro;
   final bool outro;
+
+  /// How the intro and outro look. Null until the user has set them up, and
+  /// then neither is added.
+  final SceneStyle? scene;
 }
 
-enum SceneSlot { intro, outro }
+/// How large the logo is on videos and photos: 1, 2, 2.5 or 4 times the usual.
+enum LogoSize { x1, x2, x2Half, x4 }
 
-/// Why a video can't be used for a scene.
-enum SceneProblem { notMp4, tooSmall, tooShort, unreadable }
-
-/// A video to cut a scene from.
-class SceneSource {
-  SceneSource({
-    required this.uri,
-    required this.durationMs,
-    required this.width,
-    required this.height,
+/// The intro and outro: a colour with the logo in the middle, which moves as
+/// one picture.
+class SceneStyle {
+  SceneStyle({
+    required this.colour,
+    required this.logoSize,
+    required this.animation,
+    required this.seconds,
   });
 
-  final String uri;
-  final int durationMs;
-  final int width;
-  final int height;
+  final SceneColour colour;
+  final SceneLogoSize logoSize;
+  final SceneAnimation animation;
+
+  /// From 1 to 3.
+  final int seconds;
 }
 
-/// Either a [source] or a [problem].
-class ScenePick {
-  ScenePick({this.source, this.problem});
+enum SceneColour { black, white, maroon, gold }
 
-  final SceneSource? source;
-  final SceneProblem? problem;
-}
+/// 2, 3 or 5 times the usual size of the logo on a video.
+enum SceneLogoSize { x2, x3, x5 }
+
+enum SceneAnimation { fade, zoom, slideUp, slideAcross, pop }
 
 enum LogoSlot { main, lightVideos }
 
@@ -126,10 +116,11 @@ class LogoPick {
 
 enum LogoPlacement { topLeft, topRight, bottomLeft, bottomCentre, bottomRight }
 
-/// Where the logo goes for one placement, in pixels of the preview picture.
+/// Where the logo goes for one placement and size, in pixels of the preview picture.
 class PreviewSpot {
   PreviewSpot({
     required this.placement,
+    required this.size,
     required this.logo,
     required this.left,
     required this.top,
@@ -138,6 +129,7 @@ class PreviewSpot {
   });
 
   final LogoPlacement placement;
+  final LogoSize size;
 
   /// The logo that suits the picture there.
   final LogoSlot logo;
@@ -160,7 +152,7 @@ class LogoPreview {
   final int width;
   final int height;
 
-  /// One for each placement, or none until there is a logo.
+  /// One for each placement at each size, or none until there is a logo.
   final List<PreviewSpot> spots;
 }
 
@@ -254,31 +246,6 @@ abstract class BrandHostApi {
 }
 
 @HostApi()
-abstract class SceneHostApi {
-  /// Lets the user pick a video and checks it. Returns null if the user goes back.
-  @async
-  ScenePick? pickScene();
-
-  /// A small JPEG from close to [timeMs], or null if it can't be read.
-  @async
-  Uint8List? loadFrame(String uri, int timeMs);
-
-  /// Gets ready to play the video, and returns the id of the texture to show.
-  int openPlayer(String uri);
-
-  /// Plays one part over and over.
-  void playPart(int startMs, int lengthMs);
-  void closePlayer();
-
-  /// Cuts out one part and stores it. The original isn't needed afterwards.
-  @async
-  Brand saveScene(SceneSlot slot, String uri, int startMs, int lengthMs);
-
-  @async
-  Brand removeScene(SceneSlot slot);
-}
-
-@HostApi()
 abstract class ExportHostApi {
   /// Asks for permission if needed, then looks for anything the user should
   /// know before saving.
@@ -300,6 +267,52 @@ abstract class ExportHostApi {
 
   /// Opens the Android share list for saved videos and photos.
   void shareSaved(List<MediaItem> items);
+}
+
+/// A finished video that is open in the player.
+class PlayerVideo {
+  PlayerVideo({
+    required this.textureId,
+    required this.width,
+    required this.height,
+    required this.durationMs,
+  });
+
+  final int textureId;
+  final int width;
+  final int height;
+  final int durationMs;
+}
+
+class PlayerStatus {
+  PlayerStatus({
+    required this.playing,
+    required this.positionMs,
+    required this.failed,
+  });
+
+  final bool playing;
+  final int positionMs;
+
+  /// The phone can't play it.
+  final bool failed;
+}
+
+/// Plays one video at a time.
+@HostApi()
+abstract class PlayerHostApi {
+  /// Gets ready to play, or returns null if the video can't be read.
+  @async
+  PlayerVideo? openVideo(String uri);
+  void play();
+  void pause();
+  void seekTo(int positionMs);
+  void closeVideo();
+}
+
+@FlutterApi()
+abstract class PlayerFlutterApi {
+  void onPlayerStatus(PlayerStatus status);
 }
 
 @FlutterApi()

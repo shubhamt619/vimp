@@ -18,7 +18,7 @@ class PhotoExporter(
     private val logos: BrandLogos,
     private val gallery: Gallery,
 ) {
-    suspend fun export(uri: Uri, placement: LogoPlacement): ExportResult =
+    suspend fun export(uri: Uri, choices: Choices): ExportResult =
         withContext(Dispatchers.IO) {
             val photo = try {
                 open(uri)
@@ -32,7 +32,7 @@ class PhotoExporter(
             ensureActive()
             val file = File(Saves.folder(context).apply { mkdirs() }, "photo.jpg")
             try {
-                draw(photo, placement)
+                draw(photo, choices)
                 file.outputStream().use {
                     if (!photo.compress(Bitmap.CompressFormat.JPEG, QUALITY, it)) {
                         throw IOException("Photo not written")
@@ -58,9 +58,9 @@ class PhotoExporter(
         }
     }
 
-    private fun draw(photo: Bitmap, placement: LogoPlacement) {
+    private fun draw(photo: Bitmap, choices: Choices) {
         val pair = logos.pair() ?: throw IOException("No logo")
-        val logo = pair.on(photo, placement)
+        val logo = pair.on(photo, choices.placement, choices.size)
         val spot = logo.spot
         val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
             alpha = (255 * LogoLayout.OPACITY).toInt()

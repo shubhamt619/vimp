@@ -5,15 +5,15 @@ class Native {
   Native({
     MediaHostApi? media,
     BrandHostApi? brand,
-    SceneHostApi? scenes,
     ExportHostApi? export,
+    PlayerHostApi? player,
   }) : media = media ?? MediaHostApi(),
        brand = brand ?? BrandHostApi(),
-       scenes = scenes ?? SceneHostApi(),
-       export = export ?? ExportHostApi();
+       export = export ?? ExportHostApi(),
+       player = player ?? PlayerHostApi();
 
   final MediaHostApi media;
   final BrandHostApi brand;
-  final SceneHostApi scenes;
   final ExportHostApi export;
+  final PlayerHostApi player;
 }

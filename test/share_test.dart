@@ -11,8 +11,8 @@ void main() {
     await open(tester, FakeMedia(shared: batchOf([MediaKind.video])));
 
     expect(find.text('Your video'), findsOneWidget);
-    // The video, the logo on it, and the strip that shows the order.
-    expect(find.byType(Image), findsNWidgets(3));
+    // The video and the logo on it.
+    expect(find.byType(Image), findsNWidgets(2));
   });
 
   testWidgets('a second share replaces the first', (tester) async {
@@ -76,7 +76,7 @@ void main() {
     tester,
   ) async {
     await open(tester, FakeMedia(picked: batchOf([MediaKind.photo])));
-    await tester.tap(find.text('Choose a video or photo'));
+    await tester.tap(find.text('Choose videos or photos'));
     await tester.pumpAndSettle();
     expect(find.text('Your photo'), findsOneWidget);
 

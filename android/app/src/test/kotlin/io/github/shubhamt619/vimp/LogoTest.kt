@@ -32,6 +32,25 @@ class LogoTest {
     }
 
     @Test
+    fun `each size keeps its share and its margin`() {
+        val shares = LogoSize.entries.map { size ->
+            val spot = LogoLayout.spot(1000, 1000, 500, 500, LogoPlacement.BOTTOM_RIGHT, size)
+            assertEquals(960, spot.left + spot.width)
+            assertEquals(960, spot.top + spot.height)
+            spot.width
+        }
+        assertEquals(listOf(180, 360, 450, 720), shares)
+    }
+
+    @Test
+    fun `an intro has the logo in the middle`() {
+        fun middle(size: SceneLogoSize) = LogoLayout.middle(1000, 2000, 1000, 500, size)
+        assertEquals(LogoSpot(320, 910, 360, 180), middle(SceneLogoSize.X2))
+        assertEquals(LogoSpot(230, 865, 540, 270), middle(SceneLogoSize.X3))
+        assertEquals(LogoSpot(50, 775, 900, 450), middle(SceneLogoSize.X5))
+    }
+
+    @Test
     fun `a tall logo is measured by its height`() {
         val spot = LogoLayout.spot(1000, 1000, 200, 800, LogoPlacement.TOP_LEFT)
         assertEquals(LogoSpot(40, 40, 45, 180), spot)

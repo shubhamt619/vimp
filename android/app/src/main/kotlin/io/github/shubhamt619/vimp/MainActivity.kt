@@ -22,17 +22,20 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi, ExportHostApi {
+class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, ExportHostApi, PlayerHostApi {
     private val scope = MainScope()
     private val previewReaders = Dispatchers.IO.limitedParallelism(2)
     private var shareApi: ShareFlutterApi? = null
     private var initialShare: MediaBatch? = null
     private var exportApi: ExportFlutterApi? = null
+    private var playerApi: PlayerFlutterApi? = null
+    private var player: VideoPlayer? = null
+
+    /** Goes up with each close, so that a video closed while it opens stays closed. */
+    private var closedVideos = 0
     private var pendingPick: CompletableDeferred<List<Uri>>? = null
     private var pendingPermission: CompletableDeferred<Boolean>? = null
-    private var scenePlayer: ScenePlayer? = null
     private val logos by lazy { BrandLogos(applicationContext) }
-    private val scenes by lazy { BrandScenes(applicationContext) }
     private val choices by lazy { BrandChoices(applicationContext) }
     private val gallery by lazy { Gallery(applicationContext) }
     private val notifications by lazy { SaveNotifications(applicationContext) }
@@ -51,21 +54,23 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MediaHostApi.setUp(messenger, this)
         BrandHostApi.setUp(messenger, this)
-        SceneHostApi.setUp(messenger, this)
         ExportHostApi.setUp(messenger, this)
+        PlayerHostApi.setUp(messenger, this)
         shareApi = ShareFlutterApi(messenger)
         exportApi = ExportFlutterApi(messenger)
+        playerApi = PlayerFlutterApi(messenger)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MediaHostApi.setUp(messenger, null)
         BrandHostApi.setUp(messenger, null)
-        SceneHostApi.setUp(messenger, null)
-        closePlayer()
         ExportHostApi.setUp(messenger, null)
+        PlayerHostApi.setUp(messenger, null)
+        closeVideo()
         shareApi = null
         exportApi = null
+        playerApi = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -87,12 +92,16 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
         super.onStart()
         Saves.appVisible = true
         notifications.removeResult()
-        scenePlayer?.resume()
+    }
+
+    /** Also when the share list opens on top. */
+    override fun onPause() {
+        player?.pause()
+        super.onPause()
     }
 
     override fun onStop() {
         Saves.appVisible = false
-        scenePlayer?.pause()
         super.onStop()
     }
 
@@ -113,8 +122,6 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
     private fun brand() = Brand(
         logo = logos.picture(LogoSlot.MAIN),
         lightVideoLogo = logos.picture(LogoSlot.LIGHT_VIDEOS),
-        intro = scenes.scene(SceneSlot.INTRO),
-        outro = scenes.scene(SceneSlot.OUTRO),
         choices = choices.load(),
     )
 
@@ -135,56 +142,6 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
         this@MainActivity.choices.save(choices)
     }
 
-    override suspend fun pickScene(): ScenePick? {
-        val uri = pick(videoPicker()).firstOrNull() ?: return null
-        return withContext(Dispatchers.IO) { scenes.check(uri) }
-    }
-
-    override suspend fun loadFrame(uri: String, timeMs: Long): ByteArray? =
-        preview { frame(Uri.parse(uri), timeMs, 160) }
-
-    override fun openPlayer(uri: String): Long {
-        closePlayer()
-        val textures = checkNotNull(flutterEngine).renderer
-        val player = ScenePlayer(applicationContext, textures, Uri.parse(uri))
-        scenePlayer = player
-        return player.textureId
-    }
-
-    override fun playPart(startMs: Long, lengthMs: Long) {
-        scenePlayer?.play(startMs, lengthMs)
-    }
-
-    override fun closePlayer() {
-        scenePlayer?.release()
-        scenePlayer = null
-    }
-
-    override suspend fun saveScene(
-        slot: SceneSlot,
-        uri: String,
-        startMs: Long,
-        lengthMs: Long,
-    ): Brand {
-        scenePlayer?.pause()
-        scenes.save(slot, Uri.parse(uri), startMs, lengthMs)
-        return withContext(Dispatchers.IO) {
-            val chosen = choices.load()
-            choices.save(
-                when (slot) {
-                    SceneSlot.INTRO -> chosen.copy(intro = true)
-                    SceneSlot.OUTRO -> chosen.copy(outro = true)
-                },
-            )
-            brand()
-        }
-    }
-
-    override suspend fun removeScene(slot: SceneSlot): Brand = withContext(Dispatchers.IO) {
-        scenes.remove(slot)
-        brand()
-    }
-
     override suspend fun checkSave(items: List<MediaItem>): SaveCheck {
         if (!canSave()) return SaveCheck(ExportOutcome.NO_STORAGE_PERMISSION, 0)
         return withContext(Dispatchers.IO) { SaveChecker(applicationContext, gallery).check(items) }
@@ -200,6 +157,57 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
     override fun cancelSave() = Saves.cancel(this)
 
     override fun clearSave() = Saves.clear()
+
+    override suspend fun openVideo(uri: String): PlayerVideo? {
+        closeVideo()
+        val closed = closedVideos
+        val video = Uri.parse(uri)
+        val info = try {
+            withContext(Dispatchers.IO) { readVideo(applicationContext, video, VideoInfo::of) }
+        } catch (error: UnreadableVideo) {
+            Log.w(TAG, "Video can't be played", error)
+            return null
+        }
+        if (closed != closedVideos) return null
+        val textures = checkNotNull(flutterEngine).renderer
+        val opened = VideoPlayer(applicationContext, textures, video, scope, ::showPlayer)
+        player = opened
+        return PlayerVideo(
+            textureId = opened.textureId,
+            width = info.width.toLong(),
+            height = info.height.toLong(),
+            durationMs = info.durationMs,
+        )
+    }
+
+    override fun play() {
+        player?.play()
+    }
+
+    override fun pause() {
+        player?.pause()
+    }
+
+    override fun seekTo(positionMs: Long) {
+        player?.seekTo(positionMs)
+    }
+
+    override fun closeVideo() {
+        closedVideos++
+        player?.release()
+        player = null
+    }
+
+    private fun showPlayer(status: PlayerStatus) {
+        scope.launch {
+            try {
+                playerApi?.onPlayerStatus(status)
+            } catch (error: FlutterError) {
+                // The user has just left the video.
+                Log.w(TAG, "Player status not delivered", error)
+            }
+        }
+    }
 
     /** Asks once, when it first makes sense. The save doesn't wait for the answer. */
     private fun askForNotifications() {
@@ -343,17 +351,13 @@ class MainActivity : FlutterActivity(), MediaHostApi, BrandHostApi, SceneHostApi
         }
 
     /** Shows every kind of picture, so that a JPG logo gets an explanation instead of being hidden. */
-    private fun picturePicker() = singlePicker("image/*")
-
-    private fun videoPicker() = singlePicker("video/*")
-
-    private fun singlePicker(type: String): Intent =
+    private fun picturePicker(): Intent =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Intent(MediaStore.ACTION_PICK_IMAGES).setType(type)
+            Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
         } else {
             Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType(type)
+                .setType("image/*")
         }
 
     private fun Intent.pickedUris(): List<Uri> =

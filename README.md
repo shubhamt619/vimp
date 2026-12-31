@@ -1,32 +1,34 @@
 # Vimp
 
-Vimp is an Android app that adds a business's logo to videos and photos, straight from the phone's Share button. It can also add a short intro and outro scene to videos.
+Vimp is an Android app that adds a business's logo to videos and photos, straight from the phone's Share button. It can also add a short animated intro and outro, made from the logo.
 
 Everything happens on the phone. There is no account, no server and no upload.
 
 > **Status:** in development. There is nothing to install yet. The pictures below show how the app will work, and the [build order](#build-order) shows what comes next.
 
-![An intro scene fades to black, the video plays with a logo in the corner, then an outro scene fades in.](docs/journeys/what-you-get.svg)
+![The logo on a plain colour as an intro, the video with a logo in the corner, then the logo on the same colour as an outro.](docs/journeys/what-you-get.svg)
 
 ## How it works
 
 ### Set up your brand once
 
-Add your logo and, if you want, choose an intro and an outro. They are stored on your phone and you can change them at any time. If your logo is hard to see on light videos, add a darker one and Vimp picks the right one for each video.
+The first time, Vimp asks for your logo. Then you choose a colour, a logo size, an animation and a length for your intro and outro, or keep the ones already chosen. They are stored on your phone and you can change them at any time. If your logo is hard to see on light videos, add a darker one and Vimp picks the right one for each video.
 
-![Add a logo, choose a 2 to 4 second scene, then tap Done.](docs/journeys/set-up-your-brand.svg)
+![Add a logo, choose how the intro and outro look, then tap Done.](docs/journeys/set-up-your-brand.svg)
 
 ### Brand a video
 
-Share a video from your gallery, tap **Vimp**, then tap **Save & share**. Your logo, intro and outro are already on.
+Share a video from your gallery, tap **Vimp**, then tap **Save & share**. Your logo, intro and outro are already on. You can play the finished video before you send it.
+
+To do several at once, select them in your gallery first. They all get the same logo, intro and outro.
 
 ![Pick a video, tap Share, tap Vimp, tap Save and share, then send the finished video.](docs/journeys/brand-a-video.svg)
 
 ### Change it for one video
 
-Move the logo, or switch off the intro, logo or outro. Each change is one tap.
+Move the logo, change its size, or leave it out. Each change is one tap, and Vimp remembers it for next time.
 
-![Tap a dotted box to move the logo, and tap Intro to switch it off.](docs/journeys/change-one-video.svg)
+![Tap a dotted box to move the logo, and tap a size button to resize it.](docs/journeys/change-one-video.svg)
 
 ### Brand photos
 
@@ -47,11 +49,9 @@ These rules keep the finished videos and photos looking good.
 | | Rule |
 | --- | --- |
 | **Logo file** | PNG with a see-through background, 800 to 4000 px on the longest side, up to 10 MB |
-| **Logo on videos and photos** | Longest side is 18% of the picture's shorter side, with a 4% margin and 85% opacity |
+| **Logo on videos and photos** | At 1x, its longest side is 18% of the picture's shorter side. It can also be 2, 2.5 or 4 times that. It has a 4% margin and 85% opacity |
 | **Saved files** | Videos as MP4, up to 1080p. Photos as JPEG, at full size up to 32 megapixels |
-| **Intro and outro** | MP4 or MOV, at least 720p, cut to 2 to 4 seconds in the app |
-
-Scenes are cropped to fill the shape of your video, so keep the important part in the centre.
+| **Intro and outro** | 1 to 3 seconds, in black, white, maroon or gold, with the logo in the middle at 2, 3 or 5 times its 1x size. They match the shape of your video |
 
 ## How it is built
 
@@ -89,6 +89,12 @@ Run the Kotlin tests, after building the app once:
 
 ```bash
 cd android && ./gradlew :app:testDebugUnitTest
+```
+
+Save real videos on a connected phone or emulator, and check the pictures in them:
+
+```bash
+cd android && ./gradlew :app:connectedDebugAndroidTest
 ```
 
 | Folder | What is in it |

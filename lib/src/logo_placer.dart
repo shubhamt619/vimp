@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
@@ -70,16 +69,7 @@ class _LogoPlacerState extends State<LogoPlacer> {
               Positioned.fill(
                 child: Image.memory(preview.picture, fit: BoxFit.fill),
               ),
-              for (final spot in _showsLogo ? preview.spots : <PreviewSpot>[])
-                if (spot.placement == widget.brand.choices.placement)
-                  _logo(spot, _area(spot, box.maxWidth / preview.width))
-                else if (widget.onPlace case final place?)
-                  _box(
-                    spot,
-                    _area(spot, box.maxWidth / preview.width),
-                    box.biggest,
-                    place,
-                  ),
+              if (_showsLogo) ..._places(preview, box.biggest),
             ],
           ),
         ),
@@ -91,15 +81,58 @@ class _LogoPlacerState extends State<LogoPlacer> {
   bool get _showsLogo =>
       widget.brand.choices.logo || widget.item.kind == MediaKind.photo;
 
+  /// The logo in its place, and dotted boxes in the others, all at the chosen
+  /// size. Large boxes overlap, so the user taps the part of the picture that a
+  /// box belongs to.
+  Iterable<Widget> _places(LogoPreview preview, Size picture) sync* {
+    final choices = widget.brand.choices;
+    final scale = picture.width / preview.width;
+    final spots = [
+      for (final spot in preview.spots)
+        if (spot.size == choices.size) spot,
+    ];
+    final place = widget.onPlace;
+    final logo = spots
+        .where((spot) => spot.placement == choices.placement)
+        .map((spot) => _area(spot, scale))
+        .firstOrNull;
+    for (final spot in spots) {
+      final chosen = spot.placement == choices.placement;
+      if (chosen || place == null) continue;
+      final box = _area(spot, scale);
+      yield Positioned.fromRect(
+        rect: box,
+        child: CustomPaint(painter: _DottedBox(logo?.shift(-box.topLeft))),
+      );
+    }
+    for (final spot in spots) {
+      final chosen = spot.placement == choices.placement;
+      if (chosen) yield _logo(spot, _area(spot, scale));
+      if (!chosen && place == null) continue;
+      void move() => place?.call(spot.placement);
+      yield Positioned.fromRect(
+        rect: _tapArea(spot.placement, picture),
+        child: Semantics(
+          label: AppLocalizations.of(context).logoPlace(spot.placement.name),
+          button: !chosen,
+          selected: chosen,
+          onTap: chosen ? null : move,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: chosen ? null : move,
+          ),
+        ),
+      );
+    }
+  }
+
   Rect _area(PreviewSpot spot, double scale) => Rect.fromLTWH(
     spot.left * scale,
     spot.top * scale,
     spot.width * scale,
     spot.height * scale,
   );
-
-  String _label(PreviewSpot spot) =>
-      AppLocalizations.of(context).logoPlace(spot.placement.name);
 
   Widget _logo(PreviewSpot spot, Rect area) {
     final brand = widget.brand;
@@ -110,70 +143,49 @@ class _LogoPlacerState extends State<LogoPlacer> {
     if (logo == null) return const SizedBox.shrink();
     return Positioned.fromRect(
       rect: area,
-      child: Semantics(
-        label: _label(spot),
-        selected: true,
-        child: Image.memory(
-          logo,
-          fit: BoxFit.fill,
-          filterQuality: FilterQuality.medium,
-          gaplessPlayback: true,
-          excludeFromSemantics: true,
-          // The same as LogoLayout.OPACITY in the Kotlin code.
-          opacity: const AlwaysStoppedAnimation(0.85),
-        ),
+      child: Image.memory(
+        logo,
+        fit: BoxFit.fill,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+        // The same as LogoLayout.OPACITY in the Kotlin code.
+        opacity: const AlwaysStoppedAnimation(0.85),
       ),
     );
   }
 
-  Widget _box(
-    PreviewSpot spot,
-    Rect area,
-    Size picture,
-    ValueChanged<LogoPlacement> place,
-  ) {
-    final target = _tapArea(area, picture);
-    void move() => place(spot.placement);
-    return Positioned.fromRect(
-      rect: target,
-      child: Semantics(
-        label: _label(spot),
-        button: true,
-        selected: false,
-        onTap: move,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: move,
-          child: CustomPaint(painter: _DottedBox(area.shift(-target.topLeft))),
-        ),
-      ),
-    );
-  }
-
-  /// At least 48 wide and tall where there is room, and never over another box.
-  static Rect _tapArea(Rect area, Size picture) {
-    final width = max(area.width, min(48.0, picture.width / 3));
-    final height = max(area.height, min(48.0, picture.height / 2));
-    return Rect.fromLTWH(
-      (area.center.dx - width / 2).clamp(0.0, picture.width - width),
-      (area.center.dy - height / 2).clamp(0.0, picture.height - height),
-      width,
-      height,
-    );
+  /// The top half is split in two and the bottom half in three.
+  static Rect _tapArea(LogoPlacement placement, Size picture) {
+    final Size(:width, :height) = picture;
+    final (left, right) = switch (placement) {
+      LogoPlacement.topLeft => (0.0, 1 / 2),
+      LogoPlacement.topRight => (1 / 2, 1.0),
+      LogoPlacement.bottomLeft => (0.0, 1 / 3),
+      LogoPlacement.bottomCentre => (1 / 3, 2 / 3),
+      LogoPlacement.bottomRight => (2 / 3, 1.0),
+    };
+    final top = switch (placement) {
+      LogoPlacement.topLeft || LogoPlacement.topRight => 0.0,
+      _ => height / 2,
+    };
+    return Rect.fromLTRB(width * left, top, width * right, top + height / 2);
   }
 }
 
 /// White dashes on a dark line, so the box shows on any picture.
 class _DottedBox extends CustomPainter {
-  const _DottedBox(this.box);
+  const _DottedBox(this.logo);
 
-  final Rect box;
+  /// Kept clear, so that the lines don't run through the logo.
+  final Rect? logo;
 
   @override
   void paint(Canvas canvas, Size size) {
     final outline = Path()
-      ..addRRect(RRect.fromRectAndRadius(box, const Radius.circular(4)));
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(4)),
+      );
     final dashes = Path();
     for (final PathMetric line in outline.computeMetrics()) {
       final step = line.length / (line.length / 8).round();
@@ -185,11 +197,14 @@ class _DottedBox extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
       ..color = color;
+    if (logo case final logo?) {
+      canvas.clipRect(logo, clipOp: ClipOp.difference);
+    }
     canvas
       ..drawPath(outline, stroke(Look.ink))
       ..drawPath(dashes, stroke(Look.paper));
   }
 
   @override
-  bool shouldRepaint(_DottedBox oldDelegate) => box != oldDelegate.box;
+  bool shouldRepaint(_DottedBox oldDelegate) => logo != oldDelegate.logo;
 }

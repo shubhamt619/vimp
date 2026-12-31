@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'batch_screen.dart';
 import 'brand_screen.dart';
-import 'brand_switches.dart';
+import 'choices.dart';
 import 'native/native.dart';
 import 'native/native_api.g.dart';
 import 'save_status.dart';
-import 'scene_screen.dart';
+import 'scenes_screen.dart';
 import 'start_screen.dart';
 
 /// Shows the start screen, the brand screen, or whatever was last shared.
@@ -27,6 +27,7 @@ class _HomeState extends State<Home>
   Brand _brand = Brand(
     choices: Choices(
       placement: LogoPlacement.bottomRight,
+      size: LogoSize.x1,
       logo: true,
       intro: true,
       outro: true,
@@ -35,8 +36,8 @@ class _HomeState extends State<Home>
   MediaBatch? _batch;
   bool _editingBrand = false;
 
-  /// The video the user is cutting a scene from, while editing the brand.
-  ({SceneSlot slot, SceneSource source})? _scene;
+  /// Shown in front of the brand screen, if both are open.
+  bool _editingScenes = false;
 
   /// The save that is running, or a finished one the user is looking at. It
   /// runs outside this screen, so it may have started before the app opened.
@@ -83,7 +84,7 @@ class _HomeState extends State<Home>
     if (_batch == null) {
       if (share != null) _open(share);
     } else {
-      setState(() => _editingBrand = _brand.logo == null);
+      setState(_setUpFirst);
     }
   }
 
@@ -93,6 +94,17 @@ class _HomeState extends State<Home>
     } on PlatformException {
       return null;
     }
+  }
+
+  /// Opens what still has to be set up before the first save. The user comes
+  /// back to what they shared afterwards.
+  void _setUpFirst() {
+    final items = _batch?.items ?? [];
+    _editingBrand = items.isNotEmpty && _brand.logo == null;
+    _editingScenes =
+        !_editingBrand &&
+        _brand.choices.scene == null &&
+        items.any((item) => item.kind == MediaKind.video);
   }
 
   @override
@@ -112,7 +124,7 @@ class _HomeState extends State<Home>
       if (!status.running) _notice = null;
       // The app was closed in between, so this is all it knows.
       _batch ??= MediaBatch(items: status.items, skipped: 0);
-      _scene = null;
+      _editingScenes = false;
       _editingBrand = false;
     });
   }
@@ -138,9 +150,7 @@ class _HomeState extends State<Home>
       };
       _batch = batch.items.isEmpty ? null : batch;
       _next = null;
-      _scene = null;
-      // Nothing can be saved without a logo. The user comes back to it afterwards.
-      _editingBrand = _batch != null && _brand.logo == null;
+      _setUpFirst();
     });
   }
 
@@ -162,7 +172,7 @@ class _HomeState extends State<Home>
 
   void _close() {
     final next = _next;
-    if (_scene == null && !_editingBrand && next != null) {
+    if (!_editingScenes && !_editingBrand && next != null) {
       _open(next);
       return;
     }
@@ -170,8 +180,8 @@ class _HomeState extends State<Home>
   }
 
   void _goBack() {
-    if (_scene != null) {
-      _scene = null;
+    if (_editingScenes) {
+      _editingScenes = false;
       return;
     }
     if (_editingBrand) {
@@ -192,12 +202,11 @@ class _HomeState extends State<Home>
     }
   }
 
-  void _sceneSaved(SceneSource source, Brand brand) {
-    if (!mounted) return;
-    setState(() {
-      _brand = brand;
-      if (_scene?.source == source) _scene = null;
-    });
+  void _scenesDone(Choices choices) {
+    // The first time, this is the last step.
+    if (_brand.choices.scene == null) _editingBrand = false;
+    _editingScenes = false;
+    _choose(choices);
   }
 
   void _editBrand() => setState(() => _editingBrand = true);
@@ -206,29 +215,21 @@ class _HomeState extends State<Home>
   Widget build(BuildContext context) {
     if (_starting) return const Scaffold();
     final batch = _batch;
-    final scene = _scene;
     return PopScope(
       // A save carries on when the app is closed.
-      canPop: (batch == null && !_editingBrand) || (_save?.running ?? false),
+      canPop:
+          (batch == null && !_editingBrand && !_editingScenes) ||
+          (_save?.running ?? false),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
-      child: scene != null
-          ? SceneScreen(
-              key: ObjectKey(scene.source),
-              slot: scene.slot,
-              source: scene.source,
-              api: widget.native.scenes,
-              onSaved: (brand) => _sceneSaved(scene.source, brand),
-              onClose: _close,
-            )
+      child: _editingScenes
+          ? ScenesScreen(brand: _brand, onDone: _scenesDone, onClose: _close)
           : _editingBrand
           ? BrandScreen(
               brand: _brand,
               api: widget.native.brand,
-              scenes: widget.native.scenes,
-              onCut: (slot, source) =>
-                  setState(() => _scene = (slot: slot, source: source)),
+              onEditScenes: () => setState(() => _editingScenes = true),
               onChanged: (brand) => setState(() => _brand = brand),
               onClose: _close,
             )

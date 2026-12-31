@@ -7,8 +7,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem as Media3Item
-import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.common.audio.GainProcessor
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.OverlayEffect
@@ -26,7 +25,6 @@ import kotlinx.coroutines.withContext
 class VideoExporter(
     private val context: Context,
     private val logos: BrandLogos,
-    private val scenes: BrandScenes,
     private val gallery: Gallery,
 ) {
     private val folder = Saves.folder(context)
@@ -68,21 +66,22 @@ class VideoExporter(
         }
     }
 
-    /** [parts] makes new ones each time, because the fades remember where they started. */
+    /** [parts] makes new ones each time, because the scenes remember when they started. */
     private class Plan(val hasSound: Boolean, val parts: () -> List<EditedMediaItem>)
 
     private fun planFor(uri: Uri, choices: Choices, shortSide: Int): Plan = readVideo(context, uri) { video ->
         val info = VideoInfo.of(video)
-        // Every part has to be the same size. Scenes are cropped to fill it.
+        // Every part has to be the same size.
         val (width, height) = info.sizeWithin(shortSide)
         val fill = Presentation.createForWidthAndHeight(
             width,
             height,
             Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
         )
-        val intro = if (choices.intro) scenes.stored(SceneSlot.INTRO) else null
-        val outro = if (choices.outro) scenes.stored(SceneSlot.OUTRO) else null
-        val logo = if (choices.logo) logoFor(video, choices.placement) else null
+        val style = choices.scene?.takeIf { choices.intro || choices.outro }
+        val picture = File(folder, "scene.png")
+        if (style != null) SceneStill(style, logos()).write(width, height, picture)
+        val logo = if (choices.logo) logoFor(video, choices) else null
         fun pictures() = buildList<Effect> {
             // Slow motion has up to 240 pictures a second. More than 60 only makes it slow to save.
             if ((info.framesPerSecond ?: 0f) > MOST_FRAMES + 2) {
@@ -90,38 +89,41 @@ class VideoExporter(
             }
             add(fill)
             if (logo != null) {
-                add(OverlayEffect(listOf(LogoOverlay(logo, choices.placement))))
+                add(OverlayEffect(listOf(LogoOverlay(logo, choices.placement, choices.size))))
             }
         }
-        Plan(info.hasSound || intro?.info?.hasSound == true || outro?.info?.hasSound == true) {
+        Plan(info.hasSound) {
             listOfNotNull(
-                intro?.let { part(it, fill) },
-                part(uri, pictures()),
-                outro?.let { part(it, fill) },
+                style?.takeIf { choices.intro }?.let { scene(it, picture) },
+                EditedMediaItem.Builder(Media3Item.fromUri(uri))
+                    .setEffects(Effects(emptyList(), pictures()))
+                    .build(),
+                style?.takeIf { choices.outro }?.let { scene(it, picture) },
             )
         }
     }
 
-    private fun part(scene: StoredScene, fill: Presentation): EditedMediaItem {
-        val fade = Fade(scene.slot, scene.info.durationMs * 1000)
-        return part(
-            Uri.fromFile(scene.file),
-            pictures = listOf(fill, PictureFade(fade)),
-            sounds = listOf(GainProcessor(SoundFade(fade))),
-        )
+    /** Turns one still picture into a moving clip. */
+    private fun scene(style: SceneStyle, picture: File): EditedMediaItem {
+        val lengthMs = style.seconds * 1000
+        val motion = SceneMotion(style.animation, lengthMs * 1000)
+        val item = Media3Item.Builder()
+            .setUri(Uri.fromFile(picture))
+            .setMimeType(MimeTypes.IMAGE_PNG)
+            .setImageDurationMs(lengthMs)
+            .build()
+        return EditedMediaItem.Builder(item)
+            .setFrameRate(SCENE_FRAMES)
+            .setEffects(Effects(emptyList(), listOf(SceneMove(motion), SceneLight(motion))))
+            .build()
     }
 
-    private fun part(
-        uri: Uri,
-        pictures: List<Effect>,
-        sounds: List<AudioProcessor> = emptyList(),
-    ): EditedMediaItem =
-        EditedMediaItem.Builder(Media3Item.fromUri(uri)).setEffects(Effects(sounds, pictures)).build()
+    private fun logos(): LogoPair = logos.pair() ?: throw IOException("No logo")
 
-    private fun logoFor(video: MediaMetadataRetriever, placement: LogoPlacement): Bitmap {
-        val pair = logos.pair() ?: throw IOException("No logo")
+    private fun logoFor(video: MediaMetadataRetriever, choices: Choices): Bitmap {
+        val pair = logos()
         val frame = video.firstFrame() ?: return pair.main
-        return pair.on(frame, placement).bitmap
+        return pair.on(frame, choices.placement, choices.size).bitmap
     }
 
     private fun outcomeOf(error: ExportException): ExportOutcome = when {
@@ -133,6 +135,7 @@ class VideoExporter(
     companion object {
         const val SHORT_SIDE = 1080
         const val MOST_FRAMES = 60f
+        private const val SCENE_FRAMES = 30
 
         private const val TAG = "Vimp"
         private val SIZES = listOf(SHORT_SIDE, 720, 480)

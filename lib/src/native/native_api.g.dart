@@ -113,10 +113,15 @@ int _deepHash(Object? value) {
 
 enum MediaKind { video, photo }
 
-enum SceneSlot { intro, outro }
+/// How large the logo is on videos and photos: 1, 2, 2.5 or 4 times the usual.
+enum LogoSize { x1, x2, x2Half, x4 }
 
-/// Why a video can't be used for a scene.
-enum SceneProblem { notMp4, tooSmall, tooShort, unreadable }
+enum SceneColour { black, white, maroon, gold }
+
+/// 2, 3 or 5 times the usual size of the logo on a video.
+enum SceneLogoSize { x2, x3, x5 }
+
+enum SceneAnimation { fade, zoom, slideUp, slideAcross, pop }
 
 enum LogoSlot { main, lightVideos }
 
@@ -237,27 +242,17 @@ class MediaBatch {
 
 /// The user's logos, as PNG pictures to show on screen. They are null until added.
 class Brand {
-  Brand({
-    this.logo,
-    this.lightVideoLogo,
-    this.intro,
-    this.outro,
-    required this.choices,
-  });
+  Brand({this.logo, this.lightVideoLogo, required this.choices});
 
   Uint8List? logo;
 
   /// Used where a video is light. Without it, [logo] is used everywhere.
   Uint8List? lightVideoLogo;
 
-  Scene? intro;
-
-  Scene? outro;
-
   Choices choices;
 
   List<Object?> _toList() {
-    return <Object?>[logo, lightVideoLogo, intro, outro, choices];
+    return <Object?>[logo, lightVideoLogo, choices];
   }
 
   Object encode() {
@@ -269,9 +264,7 @@ class Brand {
     return Brand(
       logo: result[0] as Uint8List?,
       lightVideoLogo: result[1] as Uint8List?,
-      intro: result[2] as Scene?,
-      outro: result[3] as Scene?,
-      choices: result[4]! as Choices,
+      choices: result[2]! as Choices,
     );
   }
 
@@ -286,8 +279,6 @@ class Brand {
     }
     return _deepEquals(logo, other.logo) &&
         _deepEquals(lightVideoLogo, other.lightVideoLogo) &&
-        _deepEquals(intro, other.intro) &&
-        _deepEquals(outro, other.outro) &&
         _deepEquals(choices, other.choices);
   }
 
@@ -297,69 +288,25 @@ class Brand {
 
   @override
   String toString() {
-    return 'Brand(logo: $logo, lightVideoLogo: $lightVideoLogo, intro: $intro, outro: $outro, choices: $choices)';
+    return 'Brand(logo: $logo, lightVideoLogo: $lightVideoLogo, choices: $choices)';
   }
 }
 
-/// A short video played before or after the user's video.
-class Scene {
-  Scene({required this.picture, required this.durationMs});
-
-  /// A JPEG of its first picture.
-  Uint8List picture;
-
-  int durationMs;
-
-  List<Object?> _toList() {
-    return <Object?>[picture, durationMs];
-  }
-
-  Object encode() {
-    return _toList();
-  }
-
-  static Scene decode(Object result) {
-    result as List<Object?>;
-    return Scene(
-      picture: result[0]! as Uint8List,
-      durationMs: result[1]! as int,
-    );
-  }
-
-  @override
-  // ignore: avoid_equals_and_hash_code_on_mutable_classes
-  bool operator ==(Object other) {
-    if (other is! Scene || other.runtimeType != runtimeType) {
-      return false;
-    }
-    if (identical(this, other)) {
-      return true;
-    }
-    return _deepEquals(picture, other.picture) &&
-        _deepEquals(durationMs, other.durationMs);
-  }
-
-  @override
-  // ignore: avoid_equals_and_hash_code_on_mutable_classes
-  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
-
-  @override
-  String toString() {
-    return 'Scene(picture: $picture, durationMs: $durationMs)';
-  }
-}
-
-/// What the user last chose to add to a video. An intro or outro that is
-/// switched on but not set up is left out. Photos always get the logo.
+/// What the user last chose to add to a video. Photos always get the logo, and
+/// never an intro or outro.
 class Choices {
   Choices({
     required this.placement,
+    required this.size,
     required this.logo,
     required this.intro,
     required this.outro,
+    this.scene,
   });
 
   LogoPlacement placement;
+
+  LogoSize size;
 
   bool logo;
 
@@ -367,8 +314,12 @@ class Choices {
 
   bool outro;
 
+  /// How the intro and outro look. Null until the user has set them up, and
+  /// then neither is added.
+  SceneStyle? scene;
+
   List<Object?> _toList() {
-    return <Object?>[placement, logo, intro, outro];
+    return <Object?>[placement, size, logo, intro, outro, scene];
   }
 
   Object encode() {
@@ -379,9 +330,11 @@ class Choices {
     result as List<Object?>;
     return Choices(
       placement: result[0]! as LogoPlacement,
-      logo: result[1]! as bool,
-      intro: result[2]! as bool,
-      outro: result[3]! as bool,
+      size: result[1]! as LogoSize,
+      logo: result[2]! as bool,
+      intro: result[3]! as bool,
+      outro: result[4]! as bool,
+      scene: result[5] as SceneStyle?,
     );
   }
 
@@ -395,9 +348,11 @@ class Choices {
       return true;
     }
     return _deepEquals(placement, other.placement) &&
+        _deepEquals(size, other.size) &&
         _deepEquals(logo, other.logo) &&
         _deepEquals(intro, other.intro) &&
-        _deepEquals(outro, other.outro);
+        _deepEquals(outro, other.outro) &&
+        _deepEquals(scene, other.scene);
   }
 
   @override
@@ -406,58 +361,60 @@ class Choices {
 
   @override
   String toString() {
-    return 'Choices(placement: $placement, logo: $logo, intro: $intro, outro: $outro)';
+    return 'Choices(placement: $placement, size: $size, logo: $logo, intro: $intro, outro: $outro, scene: $scene)';
   }
 }
 
-/// A video to cut a scene from.
-class SceneSource {
-  SceneSource({
-    required this.uri,
-    required this.durationMs,
-    required this.width,
-    required this.height,
+/// The intro and outro: a colour with the logo in the middle, which moves as
+/// one picture.
+class SceneStyle {
+  SceneStyle({
+    required this.colour,
+    required this.logoSize,
+    required this.animation,
+    required this.seconds,
   });
 
-  String uri;
+  SceneColour colour;
 
-  int durationMs;
+  SceneLogoSize logoSize;
 
-  int width;
+  SceneAnimation animation;
 
-  int height;
+  /// From 1 to 3.
+  int seconds;
 
   List<Object?> _toList() {
-    return <Object?>[uri, durationMs, width, height];
+    return <Object?>[colour, logoSize, animation, seconds];
   }
 
   Object encode() {
     return _toList();
   }
 
-  static SceneSource decode(Object result) {
+  static SceneStyle decode(Object result) {
     result as List<Object?>;
-    return SceneSource(
-      uri: result[0]! as String,
-      durationMs: result[1]! as int,
-      width: result[2]! as int,
-      height: result[3]! as int,
+    return SceneStyle(
+      colour: result[0]! as SceneColour,
+      logoSize: result[1]! as SceneLogoSize,
+      animation: result[2]! as SceneAnimation,
+      seconds: result[3]! as int,
     );
   }
 
   @override
   // ignore: avoid_equals_and_hash_code_on_mutable_classes
   bool operator ==(Object other) {
-    if (other is! SceneSource || other.runtimeType != runtimeType) {
+    if (other is! SceneStyle || other.runtimeType != runtimeType) {
       return false;
     }
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(uri, other.uri) &&
-        _deepEquals(durationMs, other.durationMs) &&
-        _deepEquals(width, other.width) &&
-        _deepEquals(height, other.height);
+    return _deepEquals(colour, other.colour) &&
+        _deepEquals(logoSize, other.logoSize) &&
+        _deepEquals(animation, other.animation) &&
+        _deepEquals(seconds, other.seconds);
   }
 
   @override
@@ -466,54 +423,7 @@ class SceneSource {
 
   @override
   String toString() {
-    return 'SceneSource(uri: $uri, durationMs: $durationMs, width: $width, height: $height)';
-  }
-}
-
-/// Either a [source] or a [problem].
-class ScenePick {
-  ScenePick({this.source, this.problem});
-
-  SceneSource? source;
-
-  SceneProblem? problem;
-
-  List<Object?> _toList() {
-    return <Object?>[source, problem];
-  }
-
-  Object encode() {
-    return _toList();
-  }
-
-  static ScenePick decode(Object result) {
-    result as List<Object?>;
-    return ScenePick(
-      source: result[0] as SceneSource?,
-      problem: result[1] as SceneProblem?,
-    );
-  }
-
-  @override
-  // ignore: avoid_equals_and_hash_code_on_mutable_classes
-  bool operator ==(Object other) {
-    if (other is! ScenePick || other.runtimeType != runtimeType) {
-      return false;
-    }
-    if (identical(this, other)) {
-      return true;
-    }
-    return _deepEquals(source, other.source) &&
-        _deepEquals(problem, other.problem);
-  }
-
-  @override
-  // ignore: avoid_equals_and_hash_code_on_mutable_classes
-  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
-
-  @override
-  String toString() {
-    return 'ScenePick(source: $source, problem: $problem)';
+    return 'SceneStyle(colour: $colour, logoSize: $logoSize, animation: $animation, seconds: $seconds)';
   }
 }
 
@@ -564,10 +474,11 @@ class LogoPick {
   }
 }
 
-/// Where the logo goes for one placement, in pixels of the preview picture.
+/// Where the logo goes for one placement and size, in pixels of the preview picture.
 class PreviewSpot {
   PreviewSpot({
     required this.placement,
+    required this.size,
     required this.logo,
     required this.left,
     required this.top,
@@ -576,6 +487,8 @@ class PreviewSpot {
   });
 
   LogoPlacement placement;
+
+  LogoSize size;
 
   /// The logo that suits the picture there.
   LogoSlot logo;
@@ -589,7 +502,7 @@ class PreviewSpot {
   int height;
 
   List<Object?> _toList() {
-    return <Object?>[placement, logo, left, top, width, height];
+    return <Object?>[placement, size, logo, left, top, width, height];
   }
 
   Object encode() {
@@ -600,11 +513,12 @@ class PreviewSpot {
     result as List<Object?>;
     return PreviewSpot(
       placement: result[0]! as LogoPlacement,
-      logo: result[1]! as LogoSlot,
-      left: result[2]! as int,
-      top: result[3]! as int,
-      width: result[4]! as int,
-      height: result[5]! as int,
+      size: result[1]! as LogoSize,
+      logo: result[2]! as LogoSlot,
+      left: result[3]! as int,
+      top: result[4]! as int,
+      width: result[5]! as int,
+      height: result[6]! as int,
     );
   }
 
@@ -618,6 +532,7 @@ class PreviewSpot {
       return true;
     }
     return _deepEquals(placement, other.placement) &&
+        _deepEquals(size, other.size) &&
         _deepEquals(logo, other.logo) &&
         _deepEquals(left, other.left) &&
         _deepEquals(top, other.top) &&
@@ -631,7 +546,7 @@ class PreviewSpot {
 
   @override
   String toString() {
-    return 'PreviewSpot(placement: $placement, logo: $logo, left: $left, top: $top, width: $width, height: $height)';
+    return 'PreviewSpot(placement: $placement, size: $size, logo: $logo, left: $left, top: $top, width: $width, height: $height)';
   }
 }
 
@@ -650,7 +565,7 @@ class LogoPreview {
 
   int height;
 
-  /// One for each placement, or none until there is a logo.
+  /// One for each placement at each size, or none until there is a logo.
   List<PreviewSpot> spots;
 
   List<Object?> _toList() {
@@ -854,6 +769,121 @@ class SaveStatus {
   }
 }
 
+/// A finished video that is open in the player.
+class PlayerVideo {
+  PlayerVideo({
+    required this.textureId,
+    required this.width,
+    required this.height,
+    required this.durationMs,
+  });
+
+  int textureId;
+
+  int width;
+
+  int height;
+
+  int durationMs;
+
+  List<Object?> _toList() {
+    return <Object?>[textureId, width, height, durationMs];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlayerVideo decode(Object result) {
+    result as List<Object?>;
+    return PlayerVideo(
+      textureId: result[0]! as int,
+      width: result[1]! as int,
+      height: result[2]! as int,
+      durationMs: result[3]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlayerVideo || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(textureId, other.textureId) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(durationMs, other.durationMs);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlayerVideo(textureId: $textureId, width: $width, height: $height, durationMs: $durationMs)';
+  }
+}
+
+class PlayerStatus {
+  PlayerStatus({
+    required this.playing,
+    required this.positionMs,
+    required this.failed,
+  });
+
+  bool playing;
+
+  int positionMs;
+
+  /// The phone can't play it.
+  bool failed;
+
+  List<Object?> _toList() {
+    return <Object?>[playing, positionMs, failed];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlayerStatus decode(Object result) {
+    result as List<Object?>;
+    return PlayerStatus(
+      playing: result[0]! as bool,
+      positionMs: result[1]! as int,
+      failed: result[2]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlayerStatus || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(playing, other.playing) &&
+        _deepEquals(positionMs, other.positionMs) &&
+        _deepEquals(failed, other.failed);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlayerStatus(playing: $playing, positionMs: $positionMs, failed: $failed)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -864,43 +894,43 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is MediaKind) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    } else if (value is SceneSlot) {
+    } else if (value is LogoSize) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    } else if (value is SceneProblem) {
+    } else if (value is SceneColour) {
       buffer.putUint8(131);
       writeValue(buffer, value.index);
-    } else if (value is LogoSlot) {
+    } else if (value is SceneLogoSize) {
       buffer.putUint8(132);
       writeValue(buffer, value.index);
-    } else if (value is LogoProblem) {
+    } else if (value is SceneAnimation) {
       buffer.putUint8(133);
       writeValue(buffer, value.index);
-    } else if (value is LogoPlacement) {
+    } else if (value is LogoSlot) {
       buffer.putUint8(134);
       writeValue(buffer, value.index);
-    } else if (value is ExportOutcome) {
+    } else if (value is LogoProblem) {
       buffer.putUint8(135);
       writeValue(buffer, value.index);
-    } else if (value is MediaItem) {
+    } else if (value is LogoPlacement) {
       buffer.putUint8(136);
-      writeValue(buffer, value.encode());
-    } else if (value is MediaBatch) {
+      writeValue(buffer, value.index);
+    } else if (value is ExportOutcome) {
       buffer.putUint8(137);
-      writeValue(buffer, value.encode());
-    } else if (value is Brand) {
+      writeValue(buffer, value.index);
+    } else if (value is MediaItem) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is Scene) {
+    } else if (value is MediaBatch) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is Choices) {
+    } else if (value is Brand) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is SceneSource) {
+    } else if (value is Choices) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is ScenePick) {
+    } else if (value is SceneStyle) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
     } else if (value is LogoPick) {
@@ -921,6 +951,12 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is SaveStatus) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
+    } else if (value is PlayerVideo) {
+      buffer.putUint8(149);
+      writeValue(buffer, value.encode());
+    } else if (value is PlayerStatus) {
+      buffer.putUint8(150);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -934,36 +970,38 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : MediaKind.values[value];
       case 130:
         final value = readValue(buffer) as int?;
-        return value == null ? null : SceneSlot.values[value];
+        return value == null ? null : LogoSize.values[value];
       case 131:
         final value = readValue(buffer) as int?;
-        return value == null ? null : SceneProblem.values[value];
+        return value == null ? null : SceneColour.values[value];
       case 132:
         final value = readValue(buffer) as int?;
-        return value == null ? null : LogoSlot.values[value];
+        return value == null ? null : SceneLogoSize.values[value];
       case 133:
         final value = readValue(buffer) as int?;
-        return value == null ? null : LogoProblem.values[value];
+        return value == null ? null : SceneAnimation.values[value];
       case 134:
         final value = readValue(buffer) as int?;
-        return value == null ? null : LogoPlacement.values[value];
+        return value == null ? null : LogoSlot.values[value];
       case 135:
         final value = readValue(buffer) as int?;
-        return value == null ? null : ExportOutcome.values[value];
+        return value == null ? null : LogoProblem.values[value];
       case 136:
-        return MediaItem.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : LogoPlacement.values[value];
       case 137:
-        return MediaBatch.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : ExportOutcome.values[value];
       case 138:
-        return Brand.decode(readValue(buffer)!);
+        return MediaItem.decode(readValue(buffer)!);
       case 139:
-        return Scene.decode(readValue(buffer)!);
+        return MediaBatch.decode(readValue(buffer)!);
       case 140:
-        return Choices.decode(readValue(buffer)!);
+        return Brand.decode(readValue(buffer)!);
       case 141:
-        return SceneSource.decode(readValue(buffer)!);
+        return Choices.decode(readValue(buffer)!);
       case 142:
-        return ScenePick.decode(readValue(buffer)!);
+        return SceneStyle.decode(readValue(buffer)!);
       case 143:
         return LogoPick.decode(readValue(buffer)!);
       case 144:
@@ -976,6 +1014,10 @@ class _PigeonCodec extends StandardMessageCodec {
         return SaveCheck.decode(readValue(buffer)!);
       case 148:
         return SaveStatus.decode(readValue(buffer)!);
+      case 149:
+        return PlayerVideo.decode(readValue(buffer)!);
+      case 150:
+        return PlayerStatus.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -1183,168 +1225,6 @@ class BrandHostApi {
   }
 }
 
-class SceneHostApi {
-  /// Constructor for [SceneHostApi]. The [binaryMessenger] named argument is
-  /// available for dependency injection. If it is left null, the default
-  /// BinaryMessenger will be used which routes to the host platform.
-  SceneHostApi({
-    BinaryMessenger? binaryMessenger,
-    String messageChannelSuffix = '',
-  }) : pigeonVar_binaryMessenger = binaryMessenger,
-       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
-           ? '.$messageChannelSuffix'
-           : '';
-
-  final BinaryMessenger? pigeonVar_binaryMessenger;
-  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
-
-  final String pigeonVar_messageChannelSuffix;
-
-  /// Lets the user pick a video and checks it. Returns null if the user goes back.
-  Future<ScenePick?> pickScene() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.SceneHostApi.pickScene$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
-    return pigeonVar_replyValue as ScenePick?;
-  }
-
-  /// A small JPEG from close to [timeMs], or null if it can't be read.
-  Future<Uint8List?> loadFrame(String uri, int timeMs) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.SceneHostApi.loadFrame$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[uri, timeMs],
-    );
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
-    return pigeonVar_replyValue as Uint8List?;
-  }
-
-  /// Gets ready to play the video, and returns the id of the texture to show.
-  Future<int> openPlayer(String uri) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.SceneHostApi.openPlayer$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[uri],
-    );
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
-    return pigeonVar_replyValue! as int;
-  }
-
-  /// Plays one part over and over.
-  Future<void> playPart(int startMs, int lengthMs) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.SceneHostApi.playPart$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[startMs, lengthMs],
-    );
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
-  }
-
-  Future<void> closePlayer() async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.SceneHostApi.closePlayer$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: true,
-    );
-  }
-
-  /// Cuts out one part and stores it. The original isn't needed afterwards.
-  Future<Brand> saveScene(
-    SceneSlot slot,
-    String uri,
-    int startMs,
-    int lengthMs,
-  ) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.SceneHostApi.saveScene$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[slot, uri, startMs, lengthMs],
-    );
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
-    return pigeonVar_replyValue! as Brand;
-  }
-
-  Future<Brand> removeScene(SceneSlot slot) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.vimp.SceneHostApi.removeScene$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[slot],
-    );
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-      pigeonVar_replyList,
-      pigeonVar_channelName,
-      isNullValid: false,
-    );
-    return pigeonVar_replyValue! as Brand;
-  }
-}
-
 class ExportHostApi {
   /// Constructor for [ExportHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
@@ -1478,6 +1358,157 @@ class ExportHostApi {
       pigeonVar_channelName,
       isNullValid: true,
     );
+  }
+}
+
+/// Plays one video at a time.
+class PlayerHostApi {
+  /// Constructor for [PlayerHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  PlayerHostApi({
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) : pigeonVar_binaryMessenger = binaryMessenger,
+       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+           ? '.$messageChannelSuffix'
+           : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Gets ready to play, or returns null if the video can't be read.
+  Future<PlayerVideo?> openVideo(String uri) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.openVideo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[uri],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as PlayerVideo?;
+  }
+
+  Future<void> play() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.play$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> pause() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.pause$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> seekTo(int positionMs) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.seekTo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[positionMs],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> closeVideo() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vimp.PlayerHostApi.closeVideo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+}
+
+abstract class PlayerFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  void onPlayerStatus(PlayerStatus status);
+
+  static void setUp(
+    PlayerFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty
+        ? '.$messageChannelSuffix'
+        : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.vimp.PlayerFlutterApi.onPlayerStatus$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final PlayerStatus arg_status = args[0]! as PlayerStatus;
+          try {
+            api.onPlayerStatus(arg_status);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
   }
 }
 

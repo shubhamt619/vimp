@@ -212,30 +212,63 @@ enum class MediaKind(val raw: Int) {
   }
 }
 
-enum class SceneSlot(val raw: Int) {
-  INTRO(0),
-  OUTRO(1);
+/** How large the logo is on videos and photos: 1, 2, 2.5 or 4 times the usual. */
+enum class LogoSize(val raw: Int) {
+  X1(0),
+  X2(1),
+  X2HALF(2),
+  X4(3);
 
   companion object {
     private val pigeonValues = values()
 
-    fun ofRaw(raw: Int): SceneSlot? {
+    fun ofRaw(raw: Int): LogoSize? {
       return pigeonValues.getOrNull(raw)
     }
   }
 }
 
-/** Why a video can't be used for a scene. */
-enum class SceneProblem(val raw: Int) {
-  NOT_MP4(0),
-  TOO_SMALL(1),
-  TOO_SHORT(2),
-  UNREADABLE(3);
+enum class SceneColour(val raw: Int) {
+  BLACK(0),
+  WHITE(1),
+  MAROON(2),
+  GOLD(3);
 
   companion object {
     private val pigeonValues = values()
 
-    fun ofRaw(raw: Int): SceneProblem? {
+    fun ofRaw(raw: Int): SceneColour? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
+/** 2, 3 or 5 times the usual size of the logo on a video. */
+enum class SceneLogoSize(val raw: Int) {
+  X2(0),
+  X3(1),
+  X5(2);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): SceneLogoSize? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
+enum class SceneAnimation(val raw: Int) {
+  FADE(0),
+  ZOOM(1),
+  SLIDE_UP(2),
+  SLIDE_ACROSS(3),
+  POP(4);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): SceneAnimation? {
       return pigeonValues.getOrNull(raw)
     }
   }
@@ -404,8 +437,6 @@ data class Brand (
   val logo: ByteArray? = null,
   /** Used where a video is light. Without it, [logo] is used everywhere. */
   val lightVideoLogo: ByteArray? = null,
-  val intro: Scene? = null,
-  val outro: Scene? = null,
   val choices: Choices
 )
  {
@@ -413,18 +444,14 @@ data class Brand (
     fun fromList(pigeonVar_list: List<Any?>): Brand {
       val logo = pigeonVar_list[0] as ByteArray?
       val lightVideoLogo = pigeonVar_list[1] as ByteArray?
-      val intro = pigeonVar_list[2] as Scene?
-      val outro = pigeonVar_list[3] as Scene?
-      val choices = pigeonVar_list[4] as Choices
-      return Brand(logo, lightVideoLogo, intro, outro, choices)
+      val choices = pigeonVar_list[2] as Choices
+      return Brand(logo, lightVideoLogo, choices)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       logo,
       lightVideoLogo,
-      intro,
-      outro,
       choices,
     )
   }
@@ -436,97 +463,59 @@ data class Brand (
       return true
     }
     val other = other as Brand
-    return NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.lightVideoLogo, other.lightVideoLogo) && NativeApiPigeonUtils.deepEquals(this.intro, other.intro) && NativeApiPigeonUtils.deepEquals(this.outro, other.outro) && NativeApiPigeonUtils.deepEquals(this.choices, other.choices)
+    return NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.lightVideoLogo, other.lightVideoLogo) && NativeApiPigeonUtils.deepEquals(this.choices, other.choices)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.logo)
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.lightVideoLogo)
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.intro)
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.outro)
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.choices)
     return result
   }
   override fun toString(): String {
-    return "Brand(logo=${logo?.contentToString()}, lightVideoLogo=${lightVideoLogo?.contentToString()}, intro=$intro, outro=$outro, choices=$choices)"
+    return "Brand(logo=${logo?.contentToString()}, lightVideoLogo=${lightVideoLogo?.contentToString()}, choices=$choices)"
   }
 }
 
 /**
- * A short video played before or after the user's video.
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
-data class Scene (
-  /** A JPEG of its first picture. */
-  val picture: ByteArray,
-  val durationMs: Long
-)
- {
-  companion object {
-    fun fromList(pigeonVar_list: List<Any?>): Scene {
-      val picture = pigeonVar_list[0] as ByteArray
-      val durationMs = pigeonVar_list[1] as Long
-      return Scene(picture, durationMs)
-    }
-  }
-  fun toList(): List<Any?> {
-    return listOf(
-      picture,
-      durationMs,
-    )
-  }
-  override fun equals(other: Any?): Boolean {
-    if (other == null || other.javaClass != javaClass) {
-      return false
-    }
-    if (this === other) {
-      return true
-    }
-    val other = other as Scene
-    return NativeApiPigeonUtils.deepEquals(this.picture, other.picture) && NativeApiPigeonUtils.deepEquals(this.durationMs, other.durationMs)
-  }
-
-  override fun hashCode(): Int {
-    var result = javaClass.hashCode()
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.picture)
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.durationMs)
-    return result
-  }
-  override fun toString(): String {
-    return "Scene(picture=${picture.contentToString()}, durationMs=$durationMs)"
-  }
-}
-
-/**
- * What the user last chose to add to a video. An intro or outro that is
- * switched on but not set up is left out. Photos always get the logo.
+ * What the user last chose to add to a video. Photos always get the logo, and
+ * never an intro or outro.
  *
  * Generated class from Pigeon that represents data sent in messages.
  */
 data class Choices (
   val placement: LogoPlacement,
+  val size: LogoSize,
   val logo: Boolean,
   val intro: Boolean,
-  val outro: Boolean
+  val outro: Boolean,
+  /**
+   * How the intro and outro look. Null until the user has set them up, and
+   * then neither is added.
+   */
+  val scene: SceneStyle? = null
 )
  {
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): Choices {
       val placement = pigeonVar_list[0] as LogoPlacement
-      val logo = pigeonVar_list[1] as Boolean
-      val intro = pigeonVar_list[2] as Boolean
-      val outro = pigeonVar_list[3] as Boolean
-      return Choices(placement, logo, intro, outro)
+      val size = pigeonVar_list[1] as LogoSize
+      val logo = pigeonVar_list[2] as Boolean
+      val intro = pigeonVar_list[3] as Boolean
+      val outro = pigeonVar_list[4] as Boolean
+      val scene = pigeonVar_list[5] as SceneStyle?
+      return Choices(placement, size, logo, intro, outro, scene)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       placement,
+      size,
       logo,
       intro,
       outro,
+      scene,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -537,49 +526,53 @@ data class Choices (
       return true
     }
     val other = other as Choices
-    return NativeApiPigeonUtils.deepEquals(this.placement, other.placement) && NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.intro, other.intro) && NativeApiPigeonUtils.deepEquals(this.outro, other.outro)
+    return NativeApiPigeonUtils.deepEquals(this.placement, other.placement) && NativeApiPigeonUtils.deepEquals(this.size, other.size) && NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.intro, other.intro) && NativeApiPigeonUtils.deepEquals(this.outro, other.outro) && NativeApiPigeonUtils.deepEquals(this.scene, other.scene)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.placement)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.size)
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.logo)
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.intro)
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.outro)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.scene)
     return result
   }
   override fun toString(): String {
-    return "Choices(placement=$placement, logo=$logo, intro=$intro, outro=$outro)"
+    return "Choices(placement=$placement, size=$size, logo=$logo, intro=$intro, outro=$outro, scene=$scene)"
   }
 }
 
 /**
- * A video to cut a scene from.
+ * The intro and outro: a colour with the logo in the middle, which moves as
+ * one picture.
  *
  * Generated class from Pigeon that represents data sent in messages.
  */
-data class SceneSource (
-  val uri: String,
-  val durationMs: Long,
-  val width: Long,
-  val height: Long
+data class SceneStyle (
+  val colour: SceneColour,
+  val logoSize: SceneLogoSize,
+  val animation: SceneAnimation,
+  /** From 1 to 3. */
+  val seconds: Long
 )
  {
   companion object {
-    fun fromList(pigeonVar_list: List<Any?>): SceneSource {
-      val uri = pigeonVar_list[0] as String
-      val durationMs = pigeonVar_list[1] as Long
-      val width = pigeonVar_list[2] as Long
-      val height = pigeonVar_list[3] as Long
-      return SceneSource(uri, durationMs, width, height)
+    fun fromList(pigeonVar_list: List<Any?>): SceneStyle {
+      val colour = pigeonVar_list[0] as SceneColour
+      val logoSize = pigeonVar_list[1] as SceneLogoSize
+      val animation = pigeonVar_list[2] as SceneAnimation
+      val seconds = pigeonVar_list[3] as Long
+      return SceneStyle(colour, logoSize, animation, seconds)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
-      uri,
-      durationMs,
-      width,
-      height,
+      colour,
+      logoSize,
+      animation,
+      seconds,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -589,65 +582,20 @@ data class SceneSource (
     if (this === other) {
       return true
     }
-    val other = other as SceneSource
-    return NativeApiPigeonUtils.deepEquals(this.uri, other.uri) && NativeApiPigeonUtils.deepEquals(this.durationMs, other.durationMs) && NativeApiPigeonUtils.deepEquals(this.width, other.width) && NativeApiPigeonUtils.deepEquals(this.height, other.height)
+    val other = other as SceneStyle
+    return NativeApiPigeonUtils.deepEquals(this.colour, other.colour) && NativeApiPigeonUtils.deepEquals(this.logoSize, other.logoSize) && NativeApiPigeonUtils.deepEquals(this.animation, other.animation) && NativeApiPigeonUtils.deepEquals(this.seconds, other.seconds)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.uri)
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.durationMs)
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.width)
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.colour)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.logoSize)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.animation)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.seconds)
     return result
   }
   override fun toString(): String {
-    return "SceneSource(uri=$uri, durationMs=$durationMs, width=$width, height=$height)"
-  }
-}
-
-/**
- * Either a [source] or a [problem].
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
-data class ScenePick (
-  val source: SceneSource? = null,
-  val problem: SceneProblem? = null
-)
- {
-  companion object {
-    fun fromList(pigeonVar_list: List<Any?>): ScenePick {
-      val source = pigeonVar_list[0] as SceneSource?
-      val problem = pigeonVar_list[1] as SceneProblem?
-      return ScenePick(source, problem)
-    }
-  }
-  fun toList(): List<Any?> {
-    return listOf(
-      source,
-      problem,
-    )
-  }
-  override fun equals(other: Any?): Boolean {
-    if (other == null || other.javaClass != javaClass) {
-      return false
-    }
-    if (this === other) {
-      return true
-    }
-    val other = other as ScenePick
-    return NativeApiPigeonUtils.deepEquals(this.source, other.source) && NativeApiPigeonUtils.deepEquals(this.problem, other.problem)
-  }
-
-  override fun hashCode(): Int {
-    var result = javaClass.hashCode()
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.source)
-    result = 31 * result + NativeApiPigeonUtils.deepHash(this.problem)
-    return result
-  }
-  override fun toString(): String {
-    return "ScenePick(source=$source, problem=$problem)"
+    return "SceneStyle(colour=$colour, logoSize=$logoSize, animation=$animation, seconds=$seconds)"
   }
 }
 
@@ -697,12 +645,13 @@ data class LogoPick (
 }
 
 /**
- * Where the logo goes for one placement, in pixels of the preview picture.
+ * Where the logo goes for one placement and size, in pixels of the preview picture.
  *
  * Generated class from Pigeon that represents data sent in messages.
  */
 data class PreviewSpot (
   val placement: LogoPlacement,
+  val size: LogoSize,
   /** The logo that suits the picture there. */
   val logo: LogoSlot,
   val left: Long,
@@ -714,17 +663,19 @@ data class PreviewSpot (
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): PreviewSpot {
       val placement = pigeonVar_list[0] as LogoPlacement
-      val logo = pigeonVar_list[1] as LogoSlot
-      val left = pigeonVar_list[2] as Long
-      val top = pigeonVar_list[3] as Long
-      val width = pigeonVar_list[4] as Long
-      val height = pigeonVar_list[5] as Long
-      return PreviewSpot(placement, logo, left, top, width, height)
+      val size = pigeonVar_list[1] as LogoSize
+      val logo = pigeonVar_list[2] as LogoSlot
+      val left = pigeonVar_list[3] as Long
+      val top = pigeonVar_list[4] as Long
+      val width = pigeonVar_list[5] as Long
+      val height = pigeonVar_list[6] as Long
+      return PreviewSpot(placement, size, logo, left, top, width, height)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       placement,
+      size,
       logo,
       left,
       top,
@@ -740,12 +691,13 @@ data class PreviewSpot (
       return true
     }
     val other = other as PreviewSpot
-    return NativeApiPigeonUtils.deepEquals(this.placement, other.placement) && NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.left, other.left) && NativeApiPigeonUtils.deepEquals(this.top, other.top) && NativeApiPigeonUtils.deepEquals(this.width, other.width) && NativeApiPigeonUtils.deepEquals(this.height, other.height)
+    return NativeApiPigeonUtils.deepEquals(this.placement, other.placement) && NativeApiPigeonUtils.deepEquals(this.size, other.size) && NativeApiPigeonUtils.deepEquals(this.logo, other.logo) && NativeApiPigeonUtils.deepEquals(this.left, other.left) && NativeApiPigeonUtils.deepEquals(this.top, other.top) && NativeApiPigeonUtils.deepEquals(this.width, other.width) && NativeApiPigeonUtils.deepEquals(this.height, other.height)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.placement)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.size)
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.logo)
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.left)
     result = 31 * result + NativeApiPigeonUtils.deepHash(this.top)
@@ -754,7 +706,7 @@ data class PreviewSpot (
     return result
   }
   override fun toString(): String {
-    return "PreviewSpot(placement=$placement, logo=$logo, left=$left, top=$top, width=$width, height=$height)"
+    return "PreviewSpot(placement=$placement, size=$size, logo=$logo, left=$left, top=$top, width=$width, height=$height)"
   }
 }
 
@@ -764,7 +716,7 @@ data class LogoPreview (
   val picture: ByteArray,
   val width: Long,
   val height: Long,
-  /** One for each placement, or none until there is a logo. */
+  /** One for each placement at each size, or none until there is a logo. */
   val spots: List<PreviewSpot>
 )
  {
@@ -955,6 +907,105 @@ data class SaveStatus (
     return "SaveStatus(items=$items, results=$results, percent=$percent, running=$running)"
   }
 }
+
+/**
+ * A finished video that is open in the player.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class PlayerVideo (
+  val textureId: Long,
+  val width: Long,
+  val height: Long,
+  val durationMs: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PlayerVideo {
+      val textureId = pigeonVar_list[0] as Long
+      val width = pigeonVar_list[1] as Long
+      val height = pigeonVar_list[2] as Long
+      val durationMs = pigeonVar_list[3] as Long
+      return PlayerVideo(textureId, width, height, durationMs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      textureId,
+      width,
+      height,
+      durationMs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PlayerVideo
+    return NativeApiPigeonUtils.deepEquals(this.textureId, other.textureId) && NativeApiPigeonUtils.deepEquals(this.width, other.width) && NativeApiPigeonUtils.deepEquals(this.height, other.height) && NativeApiPigeonUtils.deepEquals(this.durationMs, other.durationMs)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.textureId)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.width)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.height)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.durationMs)
+    return result
+  }
+  override fun toString(): String {
+    return "PlayerVideo(textureId=$textureId, width=$width, height=$height, durationMs=$durationMs)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class PlayerStatus (
+  val playing: Boolean,
+  val positionMs: Long,
+  /** The phone can't play it. */
+  val failed: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PlayerStatus {
+      val playing = pigeonVar_list[0] as Boolean
+      val positionMs = pigeonVar_list[1] as Long
+      val failed = pigeonVar_list[2] as Boolean
+      return PlayerStatus(playing, positionMs, failed)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      playing,
+      positionMs,
+      failed,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PlayerStatus
+    return NativeApiPigeonUtils.deepEquals(this.playing, other.playing) && NativeApiPigeonUtils.deepEquals(this.positionMs, other.positionMs) && NativeApiPigeonUtils.deepEquals(this.failed, other.failed)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.playing)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.positionMs)
+    result = 31 * result + NativeApiPigeonUtils.deepHash(this.failed)
+    return result
+  }
+  override fun toString(): String {
+    return "PlayerStatus(playing=$playing, positionMs=$positionMs, failed=$failed)"
+  }
+}
 private open class NativeApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -965,67 +1016,67 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
       }
       130.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          SceneSlot.ofRaw(it.toInt())
+          LogoSize.ofRaw(it.toInt())
         }
       }
       131.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          SceneProblem.ofRaw(it.toInt())
+          SceneColour.ofRaw(it.toInt())
         }
       }
       132.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          LogoSlot.ofRaw(it.toInt())
+          SceneLogoSize.ofRaw(it.toInt())
         }
       }
       133.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          LogoProblem.ofRaw(it.toInt())
+          SceneAnimation.ofRaw(it.toInt())
         }
       }
       134.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          LogoPlacement.ofRaw(it.toInt())
+          LogoSlot.ofRaw(it.toInt())
         }
       }
       135.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          ExportOutcome.ofRaw(it.toInt())
+          LogoProblem.ofRaw(it.toInt())
         }
       }
       136.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let {
-          MediaItem.fromList(it)
+        (readValue(buffer) as Long?)?.let {
+          LogoPlacement.ofRaw(it.toInt())
         }
       }
       137.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let {
-          MediaBatch.fromList(it)
+        (readValue(buffer) as Long?)?.let {
+          ExportOutcome.ofRaw(it.toInt())
         }
       }
       138.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          Brand.fromList(it)
+          MediaItem.fromList(it)
         }
       }
       139.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          Scene.fromList(it)
+          MediaBatch.fromList(it)
         }
       }
       140.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          Choices.fromList(it)
+          Brand.fromList(it)
         }
       }
       141.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          SceneSource.fromList(it)
+          Choices.fromList(it)
         }
       }
       142.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ScenePick.fromList(it)
+          SceneStyle.fromList(it)
         }
       }
       143.toByte() -> {
@@ -1058,6 +1109,16 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
           SaveStatus.fromList(it)
         }
       }
+      149.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlayerVideo.fromList(it)
+        }
+      }
+      150.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlayerStatus.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -1067,55 +1128,55 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
         stream.write(129)
         writeValue(stream, value.raw.toLong())
       }
-      is SceneSlot -> {
+      is LogoSize -> {
         stream.write(130)
         writeValue(stream, value.raw.toLong())
       }
-      is SceneProblem -> {
+      is SceneColour -> {
         stream.write(131)
         writeValue(stream, value.raw.toLong())
       }
-      is LogoSlot -> {
+      is SceneLogoSize -> {
         stream.write(132)
         writeValue(stream, value.raw.toLong())
       }
-      is LogoProblem -> {
+      is SceneAnimation -> {
         stream.write(133)
         writeValue(stream, value.raw.toLong())
       }
-      is LogoPlacement -> {
+      is LogoSlot -> {
         stream.write(134)
         writeValue(stream, value.raw.toLong())
       }
-      is ExportOutcome -> {
+      is LogoProblem -> {
         stream.write(135)
         writeValue(stream, value.raw.toLong())
       }
-      is MediaItem -> {
+      is LogoPlacement -> {
         stream.write(136)
-        writeValue(stream, value.toList())
+        writeValue(stream, value.raw.toLong())
       }
-      is MediaBatch -> {
+      is ExportOutcome -> {
         stream.write(137)
-        writeValue(stream, value.toList())
+        writeValue(stream, value.raw.toLong())
       }
-      is Brand -> {
+      is MediaItem -> {
         stream.write(138)
         writeValue(stream, value.toList())
       }
-      is Scene -> {
+      is MediaBatch -> {
         stream.write(139)
         writeValue(stream, value.toList())
       }
-      is Choices -> {
+      is Brand -> {
         stream.write(140)
         writeValue(stream, value.toList())
       }
-      is SceneSource -> {
+      is Choices -> {
         stream.write(141)
         writeValue(stream, value.toList())
       }
-      is ScenePick -> {
+      is SceneStyle -> {
         stream.write(142)
         writeValue(stream, value.toList())
       }
@@ -1141,6 +1202,14 @@ private open class NativeApiPigeonCodec : StandardMessageCodec() {
       }
       is SaveStatus -> {
         stream.write(148)
+        writeValue(stream, value.toList())
+      }
+      is PlayerVideo -> {
+        stream.write(149)
+        writeValue(stream, value.toList())
+      }
+      is PlayerStatus -> {
+        stream.write(150)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1348,163 +1417,6 @@ interface BrandHostApi {
   }
 }
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
-interface SceneHostApi {
-  /** Lets the user pick a video and checks it. Returns null if the user goes back. */
-  suspend fun pickScene(): ScenePick?
-  /** A small JPEG from close to [timeMs], or null if it can't be read. */
-  suspend fun loadFrame(uri: String, timeMs: Long): ByteArray?
-  /** Gets ready to play the video, and returns the id of the texture to show. */
-  fun openPlayer(uri: String): Long
-  /** Plays one part over and over. */
-  fun playPart(startMs: Long, lengthMs: Long)
-  fun closePlayer()
-  /** Cuts out one part and stores it. The original isn't needed afterwards. */
-  suspend fun saveScene(slot: SceneSlot, uri: String, startMs: Long, lengthMs: Long): Brand
-  suspend fun removeScene(slot: SceneSlot): Brand
-
-  companion object {
-    /** The codec used by SceneHostApi. */
-    val codec: MessageCodec<Any?> by lazy {
-      NativeApiPigeonCodec()
-    }
-    /** Sets up an instance of `SceneHostApi` to handle messages through the `binaryMessenger`. */
-    @JvmOverloads
-    fun setUp(binaryMessenger: BinaryMessenger, api: SceneHostApi?, messageChannelSuffix: String = "") {
-      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.SceneHostApi.pickScene$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { _, reply ->
-            CoroutineScope(Dispatchers.Main).launch {
-              val wrapped: List<Any?> = try {
-                listOf(api.pickScene())
-              } catch (exception: Throwable) {
-                NativeApiPigeonUtils.wrapError(exception)
-              }
-              reply.reply(wrapped)
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.SceneHostApi.loadFrame$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val uriArg = args[0] as String
-            val timeMsArg = args[1] as Long
-            CoroutineScope(Dispatchers.Main).launch {
-              val wrapped: List<Any?> = try {
-                listOf(api.loadFrame(uriArg, timeMsArg))
-              } catch (exception: Throwable) {
-                NativeApiPigeonUtils.wrapError(exception)
-              }
-              reply.reply(wrapped)
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.SceneHostApi.openPlayer$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val uriArg = args[0] as String
-            val wrapped: List<Any?> = try {
-              listOf(api.openPlayer(uriArg))
-            } catch (exception: Throwable) {
-              NativeApiPigeonUtils.wrapError(exception)
-            }
-            reply.reply(wrapped)
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.SceneHostApi.playPart$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val startMsArg = args[0] as Long
-            val lengthMsArg = args[1] as Long
-            val wrapped: List<Any?> = try {
-              api.playPart(startMsArg, lengthMsArg)
-              listOf(null)
-            } catch (exception: Throwable) {
-              NativeApiPigeonUtils.wrapError(exception)
-            }
-            reply.reply(wrapped)
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.SceneHostApi.closePlayer$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { _, reply ->
-            val wrapped: List<Any?> = try {
-              api.closePlayer()
-              listOf(null)
-            } catch (exception: Throwable) {
-              NativeApiPigeonUtils.wrapError(exception)
-            }
-            reply.reply(wrapped)
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.SceneHostApi.saveScene$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val slotArg = args[0] as SceneSlot
-            val uriArg = args[1] as String
-            val startMsArg = args[2] as Long
-            val lengthMsArg = args[3] as Long
-            CoroutineScope(Dispatchers.Main).launch {
-              val wrapped: List<Any?> = try {
-                listOf(api.saveScene(slotArg, uriArg, startMsArg, lengthMsArg))
-              } catch (exception: Throwable) {
-                NativeApiPigeonUtils.wrapError(exception)
-              }
-              reply.reply(wrapped)
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.SceneHostApi.removeScene$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val slotArg = args[0] as SceneSlot
-            CoroutineScope(Dispatchers.Main).launch {
-              val wrapped: List<Any?> = try {
-                listOf(api.removeScene(slotArg))
-              } catch (exception: Throwable) {
-                NativeApiPigeonUtils.wrapError(exception)
-              }
-              reply.reply(wrapped)
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-    }
-  }
-}
-/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface ExportHostApi {
   /**
    * Asks for permission if needed, then looks for anything the user should
@@ -1636,6 +1548,144 @@ interface ExportHostApi {
         } else {
           channel.setMessageHandler(null)
         }
+      }
+    }
+  }
+}
+/**
+ * Plays one video at a time.
+ *
+ * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ */
+interface PlayerHostApi {
+  /** Gets ready to play, or returns null if the video can't be read. */
+  suspend fun openVideo(uri: String): PlayerVideo?
+  fun play()
+  fun pause()
+  fun seekTo(positionMs: Long)
+  fun closeVideo()
+
+  companion object {
+    /** The codec used by PlayerHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeApiPigeonCodec()
+    }
+    /** Sets up an instance of `PlayerHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: PlayerHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.openVideo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val uriArg = args[0] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.openVideo(uriArg))
+              } catch (exception: Throwable) {
+                NativeApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.play$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.play()
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.pause$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.pause()
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.seekTo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val positionMsArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              api.seekTo(positionMsArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vimp.PlayerHostApi.closeVideo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.closeVideo()
+              listOf(null)
+            } catch (exception: Throwable) {
+              NativeApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated class from Pigeon that represents Flutter messages that can be called from Kotlin. */
+class PlayerFlutterApi(private val binaryMessenger: BinaryMessenger, private val messageChannelSuffix: String = "") {
+  companion object {
+    /** The codec used by PlayerFlutterApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeApiPigeonCodec()
+    }
+  }
+  suspend fun onPlayerStatus(statusArg: PlayerStatus)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.vimp.PlayerFlutterApi.onPlayerStatus$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(statusArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(NativeApiPigeonUtils.createConnectionError(channelName))
+        } 
       }
     }
   }

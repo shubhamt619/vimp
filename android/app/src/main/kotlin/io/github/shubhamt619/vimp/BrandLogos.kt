@@ -111,9 +111,11 @@ class BrandLogos(private val context: Context) {
         private const val LARGEST = 4000
         private const val MOST_BYTES = 10 * 1024 * 1024
 
-        /** The logo is at most 194 pixels on a 1080p video. Anything smaller would look blurred. */
+        /** At its usual size the logo is 194 pixels on a 1080p video. Less would look blurred. */
         private const val SMALLEST_VISIBLE = 200
-        private const val STORED = 1000
+        
+        /** Enough for the largest logo on a large photo. */
+        private const val STORED = 2000
 
         private val PNG_START = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 

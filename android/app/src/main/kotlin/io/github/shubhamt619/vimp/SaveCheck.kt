@@ -26,8 +26,8 @@ class SaveChecker(private val context: Context, private val gallery: Gallery) {
     companion object {
         private const val PHOTO_BYTES = 12_000_000L
 
-        /** An intro and an outro of 4 seconds each. */
-        private const val SCENES_MS = 8000
+        /** An intro and an outro of 3 seconds each. */
+        private const val SCENES_MS = 6000
 
         /** Each file is finished in the app's own storage before it is copied to the gallery. */
         fun bytesNeeded(files: List<Long>) = files.sum() + (files.maxOrNull() ?: 0)
