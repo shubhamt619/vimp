@@ -64,7 +64,7 @@ class SaveTest {
     @Test
     fun `a video needs space for its saved size, not its original size`() {
         fun size(width: Int, height: Int, rate: Float?) =
-            SaveChecker.videoBytes(VideoInfo(width, height, 52_000, true, rate)) / 1_000_000
+            SaveChecker.videoBytes(VideoInfo(width, height, 54_000, true, rate)) / 1_000_000
         // One minute with the scenes, at about 9 megabits a second.
         assertEquals(66L, size(1920, 1080, 30f))
         assertEquals(66L, size(3840, 2160, null))
