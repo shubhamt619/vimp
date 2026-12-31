@@ -72,3 +72,8 @@ fun <T> readVideo(context: Context, uri: Uri, read: (MediaMetadataRetriever) -> 
 }
 
 fun MediaMetadataRetriever.firstFrame(): Bitmap? = getFrameAtTime(0)
+
+/** Shows the video itself, because an intro and outro are equally long and may be black. */
+fun MediaMetadataRetriever.middleFrame(): Bitmap? =
+    getFrameAtTime(VideoInfo.of(this).durationMs * 500, MediaMetadataRetriever.OPTION_CLOSEST)
+        ?: firstFrame()

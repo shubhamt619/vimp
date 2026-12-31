@@ -1,6 +1,7 @@
 package io.github.shubhamt619.vimp
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -96,6 +97,16 @@ class SaveVideoTest {
         it.check(2000, 0.6f, 0.775f, 0xFF00D926.toInt())
         it.check(3600, 0.1f, 0.1f, MAROON)
         it.check(3600, 0.5f, 0.5f, Color.GREEN)
+    }
+
+    /** Not the black start of the intro. */
+    @Test
+    fun previewShowsTheVideo() {
+        save("blue.mp4", SceneAnimation.FADE) {}
+        val picture = MediaPreviews(context).load(saved.last(), MediaKind.VIDEO, 240)
+        val frame = BitmapFactory.decodeByteArray(picture, 0, picture.size)
+        val found = frame.getPixel(frame.width / 10, frame.height / 10)
+        assertTrue(Integer.toHexString(found), Color.blue(found) > 195 && Color.red(found) < 60)
     }
 
     @Test

@@ -2,6 +2,7 @@ package io.github.shubhamt619.vimp
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -10,11 +11,11 @@ import kotlin.math.roundToInt
 /** Makes small, upright preview pictures. Slow, so call it away from the main thread. */
 class MediaPreviews(private val context: Context) {
     fun load(uri: Uri, kind: MediaKind, maxSize: Int): ByteArray =
-        jpeg(picture(uri, kind, maxSize))
+        jpeg(picture(uri, kind, maxSize, MediaMetadataRetriever::middleFrame))
 
     /** Also says where the logo would go, using the same rules as the finished file. */
     fun loadWithLogo(uri: Uri, kind: MediaKind, maxSize: Int, logos: LogoPair?): LogoPreview {
-        val picture = picture(uri, kind, maxSize)
+        val picture = picture(uri, kind, maxSize, MediaMetadataRetriever::firstFrame)
         val spots = if (logos == null) emptyList() else LogoSize.entries.flatMap { size ->
             LogoPlacement.entries.map { placement ->
                 val logo = logos.on(picture, placement, size)
@@ -37,9 +38,14 @@ class MediaPreviews(private val context: Context) {
         )
     }
 
-    private fun picture(uri: Uri, kind: MediaKind, maxSize: Int): Bitmap {
+    private fun picture(
+        uri: Uri,
+        kind: MediaKind,
+        maxSize: Int,
+        frame: (MediaMetadataRetriever) -> Bitmap?,
+    ): Bitmap {
         val picture = when (kind) {
-            MediaKind.VIDEO -> videoFrame(uri)
+            MediaKind.VIDEO -> videoFrame(uri, frame)
             MediaKind.PHOTO ->
                 Photos(context).open(uri) { width, height -> sampleSize(width, height, maxSize) }
         }
@@ -51,9 +57,10 @@ class MediaPreviews(private val context: Context) {
         it.toByteArray()
     }
 
-    private fun videoFrame(uri: Uri): Bitmap = readVideo(context, uri) {
-        it.firstFrame() ?: throw UnreadableVideo("No picture in the video")
-    }
+    private fun videoFrame(uri: Uri, frame: (MediaMetadataRetriever) -> Bitmap?): Bitmap =
+        readVideo(context, uri) {
+            frame(it) ?: throw UnreadableVideo("No picture in the video")
+        }
 
     private fun shrink(bitmap: Bitmap, maxSize: Int): Bitmap {
         val scale = maxSize.toFloat() / max(bitmap.width, bitmap.height)
